@@ -54,12 +54,12 @@ export const PLATFORM_ACCENT: TenantAccent = {
   ink: "#7a3a06",
 };
 
-// Institutional orange accent for the Property Custodian when viewing all facilities.
+// Neutral HRIS Slate-Navy accent for the Property Custodian when viewing all facilities.
 export const CUSTODIAN_ALL_FACILITIES_ACCENT: TenantAccent = {
-  accent: "#ea580c",
-  strong: "#c2410c",
-  soft: "#fff7ed",
-  ink: "#7c2d12",
+  accent: "#334155",
+  strong: "#1e293b",
+  soft: "#f1f5f9",
+  ink: "#0f172a",
 };
 
 export function getFacilityPrintName(facility?: Facility | null): string {
@@ -114,10 +114,10 @@ export const DEFAULT_FACILITIES: Facility[] = [
       "text-primary-800 bg-primary-50 border-primary-200 dark:text-primary-300 dark:bg-primary-950/60 dark:border-primary-800",
     isSystem: true,
     logo: "/logos/km100.png",
-    accent: "#f58220",
+    accent: "#d97706",
     accentStrong: "#b45309",
-    accentSoft: "#fdf0e3",
-    accentInk: "#7a3a06",
+    accentSoft: "#fff7ed",
+    accentInk: "#78350f",
   },
   {
     id: "fac-petc",
@@ -130,10 +130,10 @@ export const DEFAULT_FACILITIES: Facility[] = [
     badgeClass:
       "text-blue-800 bg-blue-50 border-blue-200 dark:text-blue-300 dark:bg-blue-950/60 dark:border-blue-800",
     logo: "/logos/petc.png",
-    accent: "#1e3a8a",
-    accentStrong: "#172554",
+    accent: "#2563eb",
+    accentStrong: "#1e3a8a",
     accentSoft: "#eff6ff",
-    accentInk: "#1e3a8a",
+    accentInk: "#172554",
   },
   {
     id: "fac-knoah-mari",
@@ -145,10 +145,10 @@ export const DEFAULT_FACILITIES: Facility[] = [
     badgeClass:
       "text-emerald-800 bg-emerald-50 border-emerald-200 dark:text-emerald-300 dark:bg-emerald-950/60 dark:border-emerald-800",
     logo: "/logos/knoah-mari.png",
-    accent: "#3e8b94",
-    accentStrong: "#2f6e76",
-    accentSoft: "#e6f4f1",
-    accentInk: "#24545a",
+    accent: "#0d9488",
+    accentStrong: "#115e59",
+    accentSoft: "#f0fdfa",
+    accentInk: "#134e4a",
   },
   {
     id: "fac-red-goose",
@@ -161,10 +161,10 @@ export const DEFAULT_FACILITIES: Facility[] = [
     badgeClass:
       "text-rose-800 bg-rose-50 border-rose-200 dark:text-rose-300 dark:bg-rose-950/60 dark:border-rose-800",
     logo: "/logos/red-goose.png",
-    accent: "#e02b2b",
-    accentStrong: "#b91c1c",
+    accent: "#dc2626",
+    accentStrong: "#991b1b",
     accentSoft: "#fef2f2",
-    accentInk: "#991b1b",
+    accentInk: "#7f1d1d",
   },
 ];
 

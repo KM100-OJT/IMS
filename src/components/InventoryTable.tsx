@@ -104,7 +104,7 @@ interface Props {
 }
 
 const VIRTUAL_ROW_HEIGHT = 72;
-const VIRTUAL_OVERSCAN = 8;
+const VIRTUAL_OVERSCAN = 14;
 
 export const InventoryTable: React.FC<Props> = ({
   items,
@@ -207,7 +207,7 @@ export const InventoryTable: React.FC<Props> = ({
   const spacerColumnCount = columns.length + (selectedRoomId === "ALL" ? 3 : 2);
 
   if (isLoading) {
-    return <TableSkeleton rows={8} />;
+    return <TableSkeleton rows={8} showRoomColumn={selectedRoomId === "ALL"} />;
   }
 
   const setHeaderCheckbox = (node: HTMLInputElement | null) => {
@@ -232,13 +232,13 @@ export const InventoryTable: React.FC<Props> = ({
           aria-rowcount={items.length + 1}
           className="w-full text-left border-collapse text-sm min-w-[720px] lg:min-w-full"
         >
-          <thead className="sticky top-0 bg-slate-50/95 dark:bg-slate-800/95 backdrop-blur border-b border-slate-200 dark:border-slate-700 z-10">
+          <thead className="sticky top-0 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 z-10">
             <tr>
               <th
                 scope="col"
                 className={`py-3.5 pl-3 sm:pl-4 pr-1 w-9 whitespace-nowrap ${
                   selectedRoomId !== "ALL"
-                    ? "sticky left-0 sm:static z-20 sm:z-auto bg-slate-50/95 dark:bg-slate-800/95 backdrop-blur"
+                    ? "sticky left-0 sm:static z-20 sm:z-auto bg-slate-50 dark:bg-slate-800"
                     : ""
                 }`}
               >
@@ -275,7 +275,7 @@ export const InventoryTable: React.FC<Props> = ({
                     }
                     className={`py-3.5 px-2.5 sm:px-3 font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider text-xs select-none whitespace-nowrap ${
                       isStickyName
-                        ? "sticky left-9 sm:static z-20 sm:z-auto bg-slate-50/95 dark:bg-slate-800/95 backdrop-blur shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]"
+                        ? "sticky left-9 sm:static z-20 sm:z-auto bg-slate-50 dark:bg-slate-800 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]"
                         : ""
                     }`}
                   >
@@ -300,7 +300,7 @@ export const InventoryTable: React.FC<Props> = ({
 
               <th
                 scope="col"
-                className="py-3.5 px-2.5 sm:px-3 font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider text-xs text-right whitespace-nowrap sticky right-0 z-20 bg-slate-50/95 dark:bg-slate-800/95 backdrop-blur border-l border-slate-200/70 dark:border-slate-700/60 shadow-[-6px_0_12px_-8px_rgba(15,23,42,0.15)]"
+                className="py-3.5 px-2.5 sm:px-3 font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider text-xs text-right whitespace-nowrap sticky right-0 z-20 bg-slate-50 dark:bg-slate-800 border-l border-slate-200/70 dark:border-slate-700/60 shadow-[-6px_0_12px_-8px_rgba(15,23,42,0.15)]"
               >
                 Actions
               </th>

@@ -459,15 +459,20 @@ export function App() {
   const [selectedRoomId, setSelectedRoomId] = useState<string>("ALL");
   const mainContentRef = useRef<HTMLElement>(null);
 
-  // Keep the workspace UI aligned with the unified HRIS Slate-Navy palette
-  // across all companies; tenant identity is shown via the header logo & selector.
+  // Match the UI accent palette to the active company logo, keeping a neutral
+  // HRIS Slate-Navy palette when the Custodian views All Facilities.
   useLayoutEffect(() => {
-    applyTenantTheme({
-      accent: "#334155",
-      strong: "#1e293b",
-      soft: "#f1f5f9",
-      ink: "#0f172a",
-    });
+    const isCustodianAllFacilities =
+      currentUser?.role === "admin" && selectedFacilityId === "ALL";
+    const activeFacility =
+      selectedFacilityId !== "ALL"
+        ? getFacility(selectedFacilityId, facilities)
+        : null;
+    applyTenantTheme(
+      isCustodianAllFacilities
+        ? CUSTODIAN_ALL_FACILITIES_ACCENT
+        : getFacilityAccent(activeFacility),
+    );
   }, [selectedFacilityId, facilities, currentUser?.role]);
 
   // Borrowing & tickets are exclusive to KM100; hide and exit the view for
@@ -1873,31 +1878,15 @@ export function App() {
   }
 
   return (
-    <div className="flex h-screen flex-col bg-slate-50 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100">
+    <div className="flex h-[100dvh] flex-col bg-slate-50 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100">
       {/* ── Global Institutional Header ─────────────────────────────── */}
       <Header
-        onOpenColumnsModal={() => {
-          if (currentUser?.role !== "admin") {
-            showToast(
-              "Action restricted: Only Admins can modify inventory schema.",
-              "error",
-            );
-            return;
-          }
-          setIsColumnsModalOpen(true);
-        }}
-        onExportExcel={handleExportExcel}
-        onExportCsv={() => downloadInventoryCsv(filteredItems, rooms, columns)}
-        onDownloadTemplate={handleDownloadTemplate}
-        onTriggerUploadExcel={handleTriggerUploadExcel}
         onOpenMobileMenu={() => setIsMobileNavOpen(true)}
         onToggleSidebar={toggleSidebar}
         isSidebarCollapsed={isSidebarCollapsed}
         onOpenProfile={() => setIsProfileModalOpen(true)}
-        selectedRoomId={selectedRoomId}
         selectedFacilityId={selectedFacilityId}
         facilities={facilities}
-        currentRoom={currentRoom}
         currentUser={currentUser}
         onSignOut={handleRequestSignOut}
         notifications={custodianNotifications}

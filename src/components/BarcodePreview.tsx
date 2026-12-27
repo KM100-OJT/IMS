@@ -215,7 +215,7 @@ export const BarcodePreview: React.FC<Props> = ({
               className="w-[74px] h-[74px] shrink-0"
             />
           ) : (
-            <div className="w-[74px] h-[74px] shrink-0 bg-slate-100 animate-pulse" />
+            <div className="w-[74px] h-[74px] shrink-0 rounded-sm skeleton-shimmer" />
           )}
 
           <div className="min-w-0 flex-1 flex flex-col items-start gap-[1.5px]">

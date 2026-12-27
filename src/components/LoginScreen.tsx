@@ -1537,7 +1537,7 @@ export const LoginScreen: React.FC<Props> = ({
         )}
 
         <div className="mt-4 border-t border-slate-200/80 dark:border-slate-800 pt-4">
-          <p className="mb-2.5 text-[11px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">
+          <p className="mb-2.5 text-[11px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">
             Member Companies
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2">
@@ -1730,7 +1730,7 @@ const inputGroup =
   "flex w-full items-stretch overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-xs transition-all focus-within:border-slate-400 dark:focus-within:border-slate-500 focus-within:ring-2 focus-within:ring-slate-900/10";
 
 const inputGroupIcon =
-  "flex w-10 shrink-0 items-center justify-center border-r border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 text-slate-400 dark:text-slate-400";
+  "flex w-10 shrink-0 items-center justify-center border-r border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400";
 
 const inputGroupField =
   "min-w-0 flex-1 bg-transparent px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60";

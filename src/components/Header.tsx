@@ -9,7 +9,6 @@ import {
   User,
 } from "lucide-react";
 import {
-  Room,
   AppUser,
   CustodianNotification,
   Facility,
@@ -69,19 +68,12 @@ const FacilityBrandLogo: React.FC<{
 };
 
 interface Props {
-  onOpenColumnsModal: () => void;
-  onExportExcel: (mode: "multi" | "current") => void;
-  onExportCsv?: () => void;
-  onDownloadTemplate?: () => void;
-  onTriggerUploadExcel?: () => void;
   onOpenMobileMenu?: () => void;
   onToggleSidebar?: () => void;
   isSidebarCollapsed?: boolean;
   onOpenProfile?: () => void;
-  selectedRoomId: string;
   selectedFacilityId?: string;
   facilities?: Facility[];
-  currentRoom?: Room;
   currentUser?: AppUser | null;
   onSignOut?: () => void;
   notifications?: CustodianNotification[];
@@ -90,19 +82,12 @@ interface Props {
 }
 
 export const Header: React.FC<Props> = ({
-  onOpenColumnsModal,
-  onExportExcel,
-  onExportCsv,
-  onDownloadTemplate,
-  onTriggerUploadExcel,
   onOpenMobileMenu,
   onToggleSidebar,
   isSidebarCollapsed,
   onOpenProfile,
-  selectedRoomId,
   selectedFacilityId = "ALL",
   facilities = DEFAULT_FACILITIES,
-  currentRoom,
   currentUser,
   onSignOut,
   notifications = [],

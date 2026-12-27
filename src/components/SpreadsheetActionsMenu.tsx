@@ -56,15 +56,18 @@ export const SpreadsheetActionsMenu: React.FC<SpreadsheetActionsMenuProps> = ({
   };
 
   return (
-    <div id="tour-header-tools" className="flex items-center gap-2 shrink-0">
-      <div className="relative" ref={menuRef}>
+    <div
+      id="tour-header-tools"
+      className="flex w-full sm:w-auto items-center gap-2 shrink-0"
+    >
+      <div className="relative flex-1 sm:flex-initial" ref={menuRef}>
         <button
           type="button"
           onClick={() => setIsOpen((prev) => !prev)}
           aria-haspopup="menu"
           aria-expanded={isOpen}
           aria-label="Spreadsheet import and export menu"
-          className="flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+          className="flex w-full sm:w-auto items-center justify-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
           title="Import or Export Inventory Spreadsheets"
         >
           <FileSpreadsheet
@@ -88,7 +91,7 @@ export const SpreadsheetActionsMenu: React.FC<SpreadsheetActionsMenuProps> = ({
             <div
               role="menu"
               aria-label="Spreadsheet options"
-              className="fixed inset-x-3 top-20 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80 max-w-sm max-h-[calc(100dvh-6rem)] overflow-y-auto mx-auto bg-white dark:bg-slate-900 rounded-xl shadow-xl shadow-slate-900/10 dark:shadow-black/50 border border-slate-200/90 dark:border-slate-800 ring-1 ring-slate-900/5 dark:ring-white/5 p-1.5 z-50 animate-modal text-xs"
+              className="fixed inset-x-3 bottom-4 sm:bottom-auto sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80 max-w-sm max-h-[calc(100dvh-5rem)] overflow-y-auto mx-auto bg-white dark:bg-slate-900 rounded-xl shadow-xl shadow-slate-900/10 dark:shadow-black/50 border border-slate-200/90 dark:border-slate-800 ring-1 ring-slate-900/5 dark:ring-white/5 p-1.5 z-50 animate-modal text-xs"
             >
               {isAdmin && onTriggerUploadExcel && (
                 <>
@@ -242,12 +245,12 @@ export const SpreadsheetActionsMenu: React.FC<SpreadsheetActionsMenuProps> = ({
       <button
         type="button"
         onClick={handlePrint}
-        className="flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+        className="flex flex-1 sm:flex-initial items-center justify-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
         title="Print Official Physical Inventory Sheet (Letter/A4)"
         aria-label="Print Official Physical Inventory Sheet"
       >
         <Printer size={15} className="shrink-0" />
-        <span className="hidden sm:inline">Print</span>
+        <span>Print</span>
       </button>
     </div>
   );

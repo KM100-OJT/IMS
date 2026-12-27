@@ -1,10 +1,10 @@
 import React from "react";
 
-// ── Shared Pulse Bone Atom ──────────────────────────────────────────
+// ── Shared Shimmer Bone Atom (Zero-slop calm linear sweep) ──────────
 export const SkeletonBone: React.FC<{
   className?: string;
   rounded?: "sm" | "md" | "lg" | "xl" | "full";
-}> = ({ className = "h-4 w-full", rounded = "lg" }) => {
+}> = ({ className = "h-4 w-full", rounded = "md" }) => {
   const roundedClass = {
     sm: "rounded-sm",
     md: "rounded-md",
@@ -16,7 +16,7 @@ export const SkeletonBone: React.FC<{
   return (
     <div
       aria-hidden="true"
-      className={`animate-pulse bg-slate-200/80 dark:bg-slate-800/80 ${roundedClass} ${className}`}
+      className={`skeleton-shimmer ${roundedClass} ${className}`}
     />
   );
 };
@@ -141,97 +141,105 @@ export const DashboardSkeleton: React.FC = () => {
   );
 };
 
+const NAME_WIDTHS = ["w-4/5", "w-2/3", "w-3/4", "w-5/6"];
+const CATEGORY_WIDTHS = ["w-24", "w-20", "w-28", "w-24"];
+
 // ── Table View Skeleton (1:1 with InventoryTable.tsx) ─────────────────
-export const TableSkeleton: React.FC<{ rows?: number }> = ({ rows = 8 }) => {
+export const TableSkeleton: React.FC<{
+  rows?: number;
+  showRoomColumn?: boolean;
+}> = ({ rows = 8, showRoomColumn = true }) => {
   return (
     <div
       role="status"
       aria-label="Loading inventory records..."
-      className="w-full bg-white dark:bg-slate-900 rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col"
+      className="w-full bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col"
     >
       <div className="w-full overflow-x-auto">
         <table className="w-full text-left border-collapse text-sm min-w-[720px] lg:min-w-full">
-          <thead className="bg-slate-50/95 dark:bg-slate-800/95 border-b border-slate-200 dark:border-slate-700">
+          <thead className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
             <tr>
               <th className="py-3.5 pl-3 sm:pl-4 pr-1 w-9">
                 <SkeletonBone className="h-4 w-4" rounded="sm" />
               </th>
-              <th className="py-3 px-3 sm:px-4 w-36">
+              {showRoomColumn && (
+                <th className="py-3 px-2.5 sm:px-3 w-36">
+                  <SkeletonBone className="h-3.5 w-24" />
+                </th>
+              )}
+              <th className="py-3 px-2.5 sm:px-3 w-1/3">
                 <SkeletonBone className="h-3.5 w-24" />
               </th>
-              <th className="py-3 px-3 sm:px-4 w-1/3">
-                <SkeletonBone className="h-3.5 w-28" />
-              </th>
-              <th className="py-3 px-3 sm:px-4 w-28">
+              <th className="py-3 px-2.5 sm:px-3 w-28">
                 <SkeletonBone className="h-3.5 w-20" />
               </th>
-              <th className="py-3 px-3 sm:px-4 w-24 text-center">
-                <SkeletonBone className="h-3.5 w-14 mx-auto" />
-              </th>
-              <th className="py-3 px-3 sm:px-4 w-16 text-center">
-                <SkeletonBone className="h-3.5 w-10 mx-auto" />
-              </th>
-              <th className="py-3 px-3 sm:px-4 w-24 text-center">
+              <th className="py-3 px-2.5 sm:px-3 w-28 text-center">
                 <SkeletonBone className="h-3.5 w-16 mx-auto" />
               </th>
-              <th className="py-3 px-3 sm:px-4 w-20 text-right">
+              <th className="py-3 px-2.5 sm:px-3 w-16 text-center">
+                <SkeletonBone className="h-3.5 w-10 mx-auto" />
+              </th>
+              <th className="py-3 px-2.5 sm:px-3 w-24 text-center">
+                <SkeletonBone className="h-3.5 w-14 mx-auto" />
+              </th>
+              <th className="py-3 px-2.5 sm:px-3 w-24 text-right">
                 <SkeletonBone className="h-3.5 w-14 ml-auto" />
               </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {Array.from({ length: rows }).map((_, index) => (
-              <tr
-                key={index}
-                className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40"
-              >
+              <tr key={index} className="h-[72px]">
                 {/* Selection Checkbox */}
-                <td className="py-3 pl-3 sm:pl-4 pr-1">
+                <td className="py-2.5 sm:py-3.5 pl-3 sm:pl-4 pr-1">
                   <SkeletonBone className="h-4 w-4" rounded="sm" />
                 </td>
 
                 {/* Location / Room */}
-                <td className="py-3 px-3 sm:px-4">
-                  <SkeletonBone className="h-5 w-24" rounded="md" />
-                </td>
+                {showRoomColumn && (
+                  <td className="py-2.5 sm:py-3.5 px-2.5 sm:px-3">
+                    <SkeletonBone className="h-6 w-24" rounded="lg" />
+                  </td>
+                )}
 
-                {/* Item Name & Spec */}
-                <td className="py-3 px-3 sm:px-4">
-                  <div className="space-y-1">
-                    <SkeletonBone className="h-4 w-4/5" />
-                    <SkeletonBone className="h-3 w-1/2" />
-                  </div>
+                {/* Item Name */}
+                <td className="py-2.5 sm:py-3.5 px-2.5 sm:px-3">
+                  <SkeletonBone
+                    className={`h-4 ${NAME_WIDTHS[index % NAME_WIDTHS.length]}`}
+                  />
                 </td>
 
                 {/* Category */}
-                <td className="py-3 px-3 sm:px-4">
-                  <SkeletonBone className="h-5 w-24" rounded="md" />
+                <td className="py-2.5 sm:py-3.5 px-2.5 sm:px-3">
+                  <SkeletonBone
+                    className={`h-4 ${CATEGORY_WIDTHS[index % CATEGORY_WIDTHS.length]}`}
+                  />
                 </td>
 
                 {/* Quantity Stepper (- [qty] +) */}
-                <td className="py-3 px-3 sm:px-4 text-center">
-                  <div className="flex items-center justify-center gap-1.5">
-                    <SkeletonBone className="h-7 w-7" rounded="lg" />
-                    <SkeletonBone className="h-6 w-8" rounded="md" />
-                    <SkeletonBone className="h-7 w-7" rounded="lg" />
+                <td className="py-2.5 sm:py-3.5 px-2.5 sm:px-3 text-center">
+                  <div className="inline-flex items-center justify-center gap-1 rounded-md border border-slate-200/80 dark:border-slate-800 px-1 py-0.5">
+                    <SkeletonBone className="h-6 w-6" rounded="sm" />
+                    <SkeletonBone className="h-5 w-8" rounded="sm" />
+                    <SkeletonBone className="h-6 w-6" rounded="sm" />
                   </div>
                 </td>
 
                 {/* Units */}
-                <td className="py-3 px-3 sm:px-4 text-center">
+                <td className="py-2.5 sm:py-3.5 px-2.5 sm:px-3 text-center">
                   <SkeletonBone className="h-4 w-8 mx-auto" />
                 </td>
 
                 {/* Condition Status Badge */}
-                <td className="py-3 px-3 sm:px-4 text-center">
+                <td className="py-2.5 sm:py-3.5 px-2.5 sm:px-3 text-center">
                   <SkeletonBone className="h-6 w-20 mx-auto" rounded="full" />
                 </td>
 
-                {/* Actions (Edit / Delete) */}
-                <td className="py-3 px-3 sm:px-4 text-right">
-                  <div className="flex items-center justify-end gap-1.5">
-                    <SkeletonBone className="h-7 w-7" rounded="lg" />
-                    <SkeletonBone className="h-7 w-7" rounded="lg" />
+                {/* Actions (Edit | Delete) */}
+                <td className="py-2.5 sm:py-3.5 px-2.5 sm:px-3 text-right">
+                  <div className="flex items-center justify-end gap-2">
+                    <SkeletonBone className="h-5 w-9" rounded="sm" />
+                    <SkeletonBone className="h-5 w-11" rounded="sm" />
                   </div>
                 </td>
               </tr>

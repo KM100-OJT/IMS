@@ -101,27 +101,27 @@ export const InventoryBarChart: React.FC<Props> = React.memo(
             </div>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
               Current stock:{" "}
-              <span className="font-bold text-slate-800 dark:text-slate-200">
+              <strong className="text-slate-900 dark:text-white">
                 {currentTotalUnits.toLocaleString()}
-              </span>{" "}
+              </strong>{" "}
               units across{" "}
-              <span className="font-bold text-slate-800 dark:text-slate-200">
+              <strong className="text-slate-900 dark:text-white">
                 {items.length.toLocaleString()}
-              </span>{" "}
+              </strong>{" "}
               catalog items
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Metric Toggle */}
-            <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5">
+            {/* Metric Toggle: Total Units vs Unique Items */}
+            <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 p-0.5">
               <button
                 type="button"
                 onClick={() => setMetric("totalQty")}
                 className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
                   metric === "totalQty"
                     ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm"
-                    : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                    : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
                 }`}
               >
                 Total Units
@@ -132,16 +132,16 @@ export const InventoryBarChart: React.FC<Props> = React.memo(
                 className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
                   metric === "itemCount"
                     ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm"
-                    : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                    : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
                 }`}
               >
                 Unique Items
               </button>
             </div>
 
-            <div className="flex items-center gap-2">
-              {/* Monthly / Yearly Toggle */}
-              <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5">
+            <div className="flex items-center gap-1.5">
+              {/* Granularity Toggle: Monthly vs Yearly */}
+              <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 p-0.5">
                 <button
                   type="button"
                   onClick={() => {
@@ -230,21 +230,25 @@ export const InventoryBarChart: React.FC<Props> = React.memo(
           </div>
         )}
 
-        {/* Responsive Bar Graph */}
+        {/* Responsive Bar Graph with 0-baseline Y-axis */}
         <div ref={scrollContainerRef} className="mt-4 overflow-x-auto pb-1">
           <div
-            className={`relative flex items-end gap-2 sm:gap-3 h-48 pt-6 pl-1 pr-3 border-b border-slate-200 dark:border-slate-800 ${
+            className={`relative flex items-end gap-2 sm:gap-3 h-48 pt-6 pl-11 pr-3 border-b border-slate-200 dark:border-slate-800 ${
               granularity === "monthly" ? "min-w-[520px]" : "min-w-[260px]"
             }`}
           >
-            {/* Horizontal Reference Gridlines */}
+            {/* Horizontal Reference Gridlines (100% down to 0%) */}
             <div className="pointer-events-none absolute inset-x-0 top-6 bottom-0 flex flex-col justify-between">
-              {[100, 75, 50, 25].map((pct) => (
+              {[100, 75, 50, 25, 0].map((pct) => (
                 <div
                   key={pct}
-                  className="w-full border-t border-dashed border-slate-200/80 dark:border-slate-800/80 relative"
+                  className={`w-full relative ${
+                    pct > 0
+                      ? "border-t border-dashed border-slate-200/80 dark:border-slate-800/80"
+                      : ""
+                  }`}
                 >
-                  <span className="absolute -top-2.5 left-0 text-[10px] tabular-nums text-slate-500 dark:text-slate-400 bg-white/80 dark:bg-slate-900/80 pr-1">
+                  <span className="absolute -top-2.5 left-0 text-[10px] tabular-nums text-slate-500 dark:text-slate-400 bg-white/90 dark:bg-slate-900/90 pr-1">
                     {Math.round((maxValue * pct) / 100).toLocaleString()}
                   </span>
                 </div>
@@ -278,21 +282,19 @@ export const InventoryBarChart: React.FC<Props> = React.memo(
                     metric === "totalQty" ? "units" : "items"
                   }`}
                 >
-                  {/* Value label above bar */}
-                  {point.isCurrentOrPast && (
-                    <span
-                      className={`mb-1 text-[10px] font-semibold tabular-nums transition-opacity ${
-                        isSelected
-                          ? "text-primary-700 dark:text-primary-400 opacity-100"
-                          : "text-slate-500 dark:text-slate-400 opacity-0 group-hover:opacity-100"
-                      }`}
-                    >
-                      {value.toLocaleString()}
-                    </span>
-                  )}
-
                   {/* Bar Column */}
-                  <div className="w-full max-w-[44px] flex items-end justify-center h-[calc(100%-22px)]">
+                  <div className="w-full max-w-[44px] flex flex-col items-center justify-end h-full">
+                    {point.isCurrentOrPast && value > 0 && (
+                      <span
+                        className={`mb-1 text-[10px] font-semibold tabular-nums transition-opacity ${
+                          isSelected
+                            ? "text-primary-700 dark:text-primary-400 opacity-100"
+                            : "text-slate-500 dark:text-slate-400 opacity-0 group-hover:opacity-100"
+                        }`}
+                      >
+                        {value.toLocaleString()}
+                      </span>
+                    )}
                     <div
                       style={{ height: `${heightPct}%` }}
                       className={`w-full rounded-t-md transition-all duration-300 ${
@@ -311,7 +313,7 @@ export const InventoryBarChart: React.FC<Props> = React.memo(
 
           {/* X-Axis Labels */}
           <div
-            className={`flex items-center gap-2 sm:gap-3 pl-1 pr-3 pt-2 ${
+            className={`flex items-center gap-2 sm:gap-3 pl-11 pr-3 pt-2 ${
               granularity === "monthly" ? "min-w-[520px]" : "min-w-[260px]"
             }`}
           >
@@ -320,12 +322,10 @@ export const InventoryBarChart: React.FC<Props> = React.memo(
               return (
                 <div
                   key={point.key}
-                  className={`flex-1 text-center text-[11px] tabular-nums ${
+                  className={`flex-1 text-center text-[11px] font-medium truncate ${
                     isSelected
                       ? "font-bold text-primary-700 dark:text-primary-400"
-                      : point.isCurrentOrPast
-                        ? "font-medium text-slate-600 dark:text-slate-400"
-                        : "font-normal text-slate-500 dark:text-slate-600"
+                      : "text-slate-500 dark:text-slate-400"
                   }`}
                 >
                   {point.label}

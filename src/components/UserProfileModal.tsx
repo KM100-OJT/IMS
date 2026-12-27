@@ -6,11 +6,8 @@ import {
   Eye,
   EyeOff,
   Shield,
-  ShieldCheck,
   CheckCircle2,
   Check,
-  KeyRound,
-  RotateCcw,
   UserPlus,
 } from "lucide-react";
 import {
@@ -21,9 +18,6 @@ import {
 } from "../types/inventory";
 import {
   updateUserProfile,
-  getInstitutionalPasskeys,
-  updateInstitutionalPasskeys,
-  resetInstitutionalPasskeys,
   provisionAccountByCustodian,
   listInstitutionalStaff,
 } from "../utils/auth";
@@ -43,9 +37,7 @@ export const UserProfileModal: React.FC<Props> = ({
   onUserUpdated,
   onPasswordChanged,
 }) => {
-  const [activeTab, setActiveTab] = useState<
-    "profile" | "accounts" | "passkeys"
-  >("profile");
+  const [activeTab, setActiveTab] = useState<"profile" | "accounts">("profile");
   const [fullName, setFullName] = useState(currentUser.fullName || "");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -67,14 +59,6 @@ export const UserProfileModal: React.FC<Props> = ({
   const [accountErrorMsg, setAccountErrorMsg] = useState("");
   const [accountSuccessMsg, setAccountSuccessMsg] = useState("");
 
-  // Role passkey state (Admin only) - keep inputs empty by default
-  const [staffPasskey, setStaffPasskey] = useState("");
-  const [instructorPasskey, setInstructorPasskey] = useState("");
-  const [showStaffPasskey, setShowStaffPasskey] = useState(false);
-  const [showInstructorPasskey, setShowInstructorPasskey] = useState(false);
-  const [passkeyErrorMsg, setPasskeyErrorMsg] = useState("");
-  const [passkeySuccessMsg, setPasskeySuccessMsg] = useState("");
-
   // Reset draft fields whenever opened or currentUser changes
   React.useEffect(() => {
     if (isOpen) {
@@ -86,12 +70,6 @@ export const UserProfileModal: React.FC<Props> = ({
       setShowConfirmPassword(false);
       setErrorMsg("");
       setSuccessMsg("");
-      setStaffPasskey("");
-      setInstructorPasskey("");
-      setShowStaffPasskey(false);
-      setShowInstructorPasskey(false);
-      setPasskeyErrorMsg("");
-      setPasskeySuccessMsg("");
       setEmpName("");
       setEmpEmail("");
       setEmpCompany(DEFAULT_FACILITY_ID);
@@ -198,70 +176,6 @@ export const UserProfileModal: React.FC<Props> = ({
     }
   };
 
-  const handleSavePasskeys = (e: React.FormEvent) => {
-    e.preventDefault();
-    setPasskeyErrorMsg("");
-    setPasskeySuccessMsg("");
-
-    const nextStaff = staffPasskey.trim();
-    const nextInstructor = instructorPasskey.trim();
-
-    if (!nextStaff && !nextInstructor) {
-      setPasskeyErrorMsg(
-        "Enter a new Staff or Training Instructor passkey to update.",
-      );
-      return;
-    }
-    if (nextStaff && nextStaff.length < 6) {
-      setPasskeyErrorMsg("Staff passkey must be at least 6 characters.");
-      return;
-    }
-    if (nextInstructor && nextInstructor.length < 6) {
-      setPasskeyErrorMsg(
-        "Training Instructor passkey must be at least 6 characters.",
-      );
-      return;
-    }
-
-    const current = getInstitutionalPasskeys();
-    const effectiveStaff = nextStaff || current.staffPasskey;
-    const effectiveInstructor = nextInstructor || current.instructorPasskey;
-    if (
-      effectiveStaff.replace(/[-\s]/g, "").toLowerCase() ===
-      effectiveInstructor.replace(/[-\s]/g, "").toLowerCase()
-    ) {
-      setPasskeyErrorMsg(
-        "Staff and Training Instructor passkeys must be different.",
-      );
-      return;
-    }
-
-    const res = updateInstitutionalPasskeys({
-      staffPasskey: nextStaff || undefined,
-      instructorPasskey: nextInstructor || undefined,
-    });
-
-    if (res.success) {
-      setStaffPasskey("");
-      setInstructorPasskey("");
-      setPasskeySuccessMsg(
-        "Role passkeys updated successfully! New Staff and Training Instructor registrations will require these passkeys.",
-      );
-    } else {
-      setPasskeyErrorMsg(res.error || "Failed to update passkeys.");
-    }
-  };
-
-  const handleResetPasskeys = () => {
-    resetInstitutionalPasskeys();
-    setStaffPasskey("");
-    setInstructorPasskey("");
-    setPasskeyErrorMsg("");
-    setPasskeySuccessMsg(
-      "Passkeys restored to defaults (Staff: KM100-STAFF-2026, Instructor: KM100-INSTRUCTOR-2026).",
-    );
-  };
-
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-modal"
@@ -274,9 +188,7 @@ export const UserProfileModal: React.FC<Props> = ({
         <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-xl bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-400">
-              {activeTab === "passkeys" ? (
-                <KeyRound size={18} />
-              ) : activeTab === "accounts" ? (
+              {activeTab === "accounts" ? (
                 <UserPlus size={18} />
               ) : (
                 <User size={18} />
@@ -287,18 +199,14 @@ export const UserProfileModal: React.FC<Props> = ({
                 id="profile-modal-title"
                 className="text-base font-heading font-bold text-slate-900 dark:text-white leading-tight"
               >
-                {activeTab === "passkeys"
-                  ? "Role Passkeys"
-                  : activeTab === "accounts"
-                    ? "Employee Accounts"
-                    : "Account Settings"}
+                {activeTab === "accounts"
+                  ? "Employee Accounts"
+                  : "Account Settings"}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {activeTab === "passkeys"
-                  ? "Manage the separate Staff and Training Instructor registration passkeys"
-                  : activeTab === "accounts"
-                    ? "Create staff & instructor credentials and view active personnel"
-                    : "Update your display name and security credentials"}
+                {activeTab === "accounts"
+                  ? "Create staff & instructor credentials and view active personnel"
+                  : "Update your display name and security credentials"}
               </p>
             </div>
           </div>
@@ -345,7 +253,7 @@ export const UserProfileModal: React.FC<Props> = ({
           <div
             role="tablist"
             aria-label="Account settings sections"
-            className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 p-1"
+            className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 p-1"
           >
             <button
               type="button"
@@ -392,31 +300,6 @@ export const UserProfileModal: React.FC<Props> = ({
                 }
               />
               <span>Accounts</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "passkeys"}
-              onClick={() => {
-                setActiveTab("passkeys");
-                setPasskeyErrorMsg("");
-                setPasskeySuccessMsg("");
-              }}
-              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                activeTab === "passkeys"
-                  ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm font-bold"
-                  : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-              }`}
-            >
-              <KeyRound
-                size={13}
-                className={
-                  activeTab === "passkeys"
-                    ? "text-primary-700 dark:text-primary-400"
-                    : "text-slate-500 dark:text-slate-400"
-                }
-              />
-              <span>Passkeys</span>
             </button>
           </div>
         )}
@@ -628,166 +511,7 @@ export const UserProfileModal: React.FC<Props> = ({
           </>
         )}
 
-        {/* Tab 2: Role Passkeys (Admin Only) */}
-        {activeTab === "passkeys" && currentUser.role === "admin" && (
-          <form
-            onSubmit={handleSavePasskeys}
-            className="space-y-4 text-xs sm:text-sm"
-          >
-            {/* Security Explanation */}
-            <div className="p-3 bg-primary-50/70 dark:bg-primary-950/30 border border-primary-200/80 dark:border-primary-800/60 rounded-xl text-xs text-primary-900 dark:text-primary-200 flex items-start gap-2.5">
-              <ShieldCheck
-                size={16}
-                className="text-primary-700 dark:text-primary-400 shrink-0 mt-0.5"
-              />
-              <div className="leading-relaxed">
-                <p className="font-semibold">Role Passkey Authority</p>
-                <p className="text-[11px] text-primary-800/90 dark:text-primary-300/90 mt-0.5">
-                  As Property Custodian, you control separate registration
-                  passkeys for Staff and Training Instructor. You can change
-                  either passkey at any time.
-                </p>
-              </div>
-            </div>
-
-            {/* Alerts */}
-            {passkeyErrorMsg && (
-              <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 rounded-xl text-xs font-semibold text-rose-700 dark:text-rose-300">
-                {passkeyErrorMsg}
-              </div>
-            )}
-            {passkeySuccessMsg && (
-              <div className="p-3 bg-primary-50 dark:bg-primary-950/40 border border-primary-200 dark:border-primary-900/50 rounded-xl text-xs font-semibold text-primary-800 dark:text-primary-300 flex items-center gap-2">
-                <CheckCircle2 size={16} />
-                <span>{passkeySuccessMsg}</span>
-              </div>
-            )}
-
-            {/* Staff Passkey Field */}
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label
-                  htmlFor="staff-passkey"
-                  className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5"
-                >
-                  <KeyRound
-                    size={14}
-                    className="text-primary-700 dark:text-primary-400"
-                  />
-                  <span>Staff Passkey</span>
-                </label>
-                <span className="text-[10px] text-primary-700 dark:text-primary-400 font-sans font-semibold">
-                  Custodian Controlled
-                </span>
-              </div>
-              <div className="relative">
-                <input
-                  id="staff-passkey"
-                  type={showStaffPasskey ? "text" : "password"}
-                  value={staffPasskey}
-                  onChange={(e) => setStaffPasskey(e.target.value)}
-                  placeholder="Enter new Staff passkey (leave blank to keep current)"
-                  className="w-full pl-3 pr-10 py-2 font-sans font-medium tracking-wide text-xs sm:text-sm rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-primary-500/40 text-slate-900 dark:text-slate-100 transition-colors"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowStaffPasskey((p) => !p)}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-500 dark:text-slate-400 hover:text-slate-600 cursor-pointer"
-                  title={showStaffPasskey ? "Hide passkey" : "Show passkey"}
-                >
-                  {showStaffPasskey ? <Eye size={16} /> : <EyeOff size={16} />}
-                </button>
-              </div>
-              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                Required only when registering a Staff account.
-              </p>
-            </div>
-
-            {/* Training Instructor Passkey Field */}
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label
-                  htmlFor="instructor-passkey"
-                  className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5"
-                >
-                  <KeyRound
-                    size={14}
-                    className="text-primary-700 dark:text-primary-400"
-                  />
-                  <span>Training Instructor Passkey</span>
-                </label>
-                <span className="text-[10px] text-primary-700 dark:text-primary-400 font-sans font-semibold">
-                  Custodian Controlled
-                </span>
-              </div>
-              <div className="relative">
-                <input
-                  id="instructor-passkey"
-                  type={showInstructorPasskey ? "text" : "password"}
-                  value={instructorPasskey}
-                  onChange={(e) => setInstructorPasskey(e.target.value)}
-                  placeholder="Enter new Instructor passkey (leave blank to keep current)"
-                  className="w-full pl-3 pr-10 py-2 font-sans font-medium tracking-wide text-xs sm:text-sm rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-primary-500/40 text-slate-900 dark:text-slate-100 transition-colors"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowInstructorPasskey((p) => !p)}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-500 dark:text-slate-400 hover:text-slate-600 cursor-pointer"
-                  title={
-                    showInstructorPasskey ? "Hide passkey" : "Show passkey"
-                  }
-                >
-                  {showInstructorPasskey ? (
-                    <Eye size={16} />
-                  ) : (
-                    <EyeOff size={16} />
-                  )}
-                </button>
-              </div>
-              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                Required only when registering a Training Instructor account.
-              </p>
-            </div>
-
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Staff and Training Instructor passkeys must be different. Leave a
-              field blank to keep its current value.
-            </p>
-
-            {/* Actions */}
-            <div className="pt-3 flex items-center justify-between border-t border-slate-100 dark:border-slate-800">
-              <button
-                type="button"
-                onClick={handleResetPasskeys}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                title="Restore default role passkeys"
-              >
-                <RotateCcw size={13} />
-                <span>Reset to Default</span>
-              </button>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={!staffPasskey.trim() && !instructorPasskey.trim()}
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-primary-700 hover:bg-primary-800 text-white shadow-sm transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                >
-                  <KeyRound size={14} />
-                  <span>Update Passkeys</span>
-                </button>
-              </div>
-            </div>
-          </form>
-        )}
-
-        {/* Tab 3: Custodian Employee Account Provisioning */}
+        {/* Tab 2: Custodian Employee Account Provisioning */}
         {activeTab === "accounts" && currentUser.role === "admin" && (
           <div className="space-y-4">
             {accountErrorMsg && (

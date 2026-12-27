@@ -39,7 +39,7 @@ class InstitutionalErrorBoundary extends (React.Component as any) {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4 font-sans text-slate-900">
+        <div className="min-h-[100dvh] flex items-center justify-center bg-slate-50 p-4 font-sans text-slate-900">
           <div className="max-w-md w-full bg-white rounded-2xl shadow-xl border border-slate-200 p-6 space-y-4 text-center">
             <div className="w-12 h-12 mx-auto rounded-full bg-caution-100 text-caution-700 flex items-center justify-center font-bold text-xl">
               !

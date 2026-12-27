@@ -2,3 +2,6 @@ dist
 node_modules
 .system_generated
 package-lock.json
+.freebuff
+.impeccable
+.agents

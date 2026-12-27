@@ -445,7 +445,7 @@ export const AuditCenter: React.FC<Props> = ({
 
             <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
               <table className="w-full text-left border-collapse text-xs sm:text-sm">
-                <thead className="sticky top-0 bg-slate-50/95 dark:bg-slate-800/95 backdrop-blur z-10 border-b border-slate-200 dark:border-slate-800">
+                <thead className="sticky top-0 bg-slate-50 dark:bg-slate-800 z-10 border-b border-slate-200 dark:border-slate-800">
                   <tr>
                     <th className="px-4 py-3 font-semibold text-slate-600 dark:text-slate-300">
                       Item
@@ -632,7 +632,7 @@ export const AuditCenter: React.FC<Props> = ({
             </p>
             <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
               <table className="w-full min-w-[640px] text-left border-collapse text-xs sm:text-sm">
-                <thead className="sticky top-0 bg-slate-50/95 dark:bg-slate-800/95 backdrop-blur z-10 border-b border-slate-200 dark:border-slate-800">
+                <thead className="sticky top-0 bg-slate-50 dark:bg-slate-800 z-10 border-b border-slate-200 dark:border-slate-800">
                   <tr>
                     <th className="px-4 py-3 font-semibold text-slate-600 dark:text-slate-300">
                       Item & Room
