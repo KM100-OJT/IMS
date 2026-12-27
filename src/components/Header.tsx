@@ -7,6 +7,7 @@ import {
   Menu,
   Shield,
   User,
+  X,
 } from "lucide-react";
 import {
   AppUser,
@@ -78,6 +79,8 @@ interface Props {
   onSignOut?: () => void;
   notifications?: CustodianNotification[];
   onMarkNotificationsRead?: () => void;
+  onDeleteNotification?: (id: string) => void;
+  onClearNotifications?: () => void;
   onOpenBorrowCenter?: () => void;
 }
 
@@ -92,6 +95,8 @@ export const Header: React.FC<Props> = ({
   onSignOut,
   notifications = [],
   onMarkNotificationsRead,
+  onDeleteNotification,
+  onClearNotifications,
   onOpenBorrowCenter,
 }) => {
   const [isNotifOpen, setIsNotifOpen] = useState(false);
@@ -229,15 +234,26 @@ export const Header: React.FC<Props> = ({
                         Approvals, returns & overdue equipment
                       </p>
                     </div>
-                    {unreadCount > 0 && onMarkNotificationsRead && (
-                      <button
-                        type="button"
-                        onClick={onMarkNotificationsRead}
-                        className="text-[11px] font-semibold text-primary-700 dark:text-primary-400 hover:underline cursor-pointer"
-                      >
-                        Mark all read
-                      </button>
-                    )}
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      {unreadCount > 0 && onMarkNotificationsRead && (
+                        <button
+                          type="button"
+                          onClick={onMarkNotificationsRead}
+                          className="text-[11px] font-semibold text-primary-700 dark:text-primary-400 hover:underline cursor-pointer"
+                        >
+                          Mark all read
+                        </button>
+                      )}
+                      {notifications.length > 0 && onClearNotifications && (
+                        <button
+                          type="button"
+                          onClick={onClearNotifications}
+                          className="text-[11px] font-semibold text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 hover:underline cursor-pointer"
+                        >
+                          Clear all
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
@@ -247,39 +263,54 @@ export const Header: React.FC<Props> = ({
                       </div>
                     ) : (
                       notifications.slice(0, 15).map((n) => (
-                        <button
+                        <div
                           key={n.id}
-                          type="button"
-                          onClick={() => {
-                            setIsNotifOpen(false);
-                            onOpenBorrowCenter?.();
-                          }}
-                          className={`w-full text-left px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer ${
+                          className={`flex items-start gap-2 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors ${
                             !n.read
                               ? "bg-primary-50/40 dark:bg-primary-950/20"
                               : ""
                           }`}
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <span
-                              className={`text-[11px] font-bold ${
-                                n.type === "item_overdue"
-                                  ? "text-rose-600 dark:text-rose-400"
-                                  : n.type === "item_returned"
-                                    ? "text-emerald-700 dark:text-emerald-400"
-                                    : "text-primary-700 dark:text-primary-400"
-                              }`}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsNotifOpen(false);
+                              onOpenBorrowCenter?.();
+                            }}
+                            className="min-w-0 flex-1 text-left cursor-pointer"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                className={`text-[11px] font-bold ${
+                                  n.type === "item_overdue"
+                                    ? "text-rose-600 dark:text-rose-400"
+                                    : n.type === "item_returned"
+                                      ? "text-emerald-700 dark:text-emerald-400"
+                                      : "text-primary-700 dark:text-primary-400"
+                                }`}
+                              >
+                                {n.title}
+                              </span>
+                              <span className="text-[10px] tabular-nums text-slate-500 dark:text-slate-400">
+                                {n.ticketNumber}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-xs text-slate-700 dark:text-slate-300 leading-snug">
+                              {n.message}
+                            </p>
+                          </button>
+                          {onDeleteNotification && (
+                            <button
+                              type="button"
+                              onClick={() => onDeleteNotification(n.id)}
+                              aria-label={`Delete notification ${n.ticketNumber}`}
+                              title="Remove notification"
+                              className="mt-0.5 shrink-0 rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors cursor-pointer"
                             >
-                              {n.title}
-                            </span>
-                            <span className="text-[10px] tabular-nums text-slate-500 dark:text-slate-400">
-                              {n.ticketNumber}
-                            </span>
-                          </div>
-                          <p className="mt-0.5 text-xs text-slate-700 dark:text-slate-300 leading-snug">
-                            {n.message}
-                          </p>
-                        </button>
+                              <X size={13} />
+                            </button>
+                          )}
+                        </div>
                       ))
                     )}
                   </div>

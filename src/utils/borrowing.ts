@@ -160,12 +160,15 @@ export function markTicketBorrowed(
 export function markTicketReturned(
   ticket: BorrowTicket,
   now: Date = new Date(),
+  returnCondition: "Working" | "Defective" = "Working",
 ): { ticket: BorrowTicket; notification: CustodianNotification } {
   const iso = now.toISOString();
+  const isDefective = returnCondition === "Defective";
   const updated: BorrowTicket = {
     ...ticket,
     status: "returned",
     returnedAt: iso,
+    returnCondition,
     updatedAt: iso,
   };
 
@@ -174,8 +177,12 @@ export function markTicketReturned(
     ticketId: ticket.id,
     ticketNumber: ticket.ticketNumber,
     type: "item_returned",
-    title: "Borrowed Equipment Returned",
-    message: `${ticket.studentName} returned ${ticket.quantity} ${ticket.units || "pcs"} of ${ticket.itemName} to ${ticket.roomName}.`,
+    title: isDefective
+      ? "Returned Equipment Defective"
+      : "Borrowed Equipment Returned",
+    message: isDefective
+      ? `${ticket.studentName} returned ${ticket.quantity} ${ticket.units || "pcs"} of ${ticket.itemName} (${ticket.roomName}) in Defective condition.`
+      : `${ticket.studentName} returned ${ticket.quantity} ${ticket.units || "pcs"} of ${ticket.itemName} to ${ticket.roomName}.`,
     itemName: ticket.itemName,
     studentName: ticket.studentName,
     roomName: ticket.roomName,

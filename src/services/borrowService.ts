@@ -31,6 +31,7 @@ function mapDbTicket(row: any): BorrowTicket {
     approvedBy: row.approved_by || payload.approvedBy,
     borrowedAt: row.borrowed_at || payload.borrowedAt,
     returnedAt: row.returned_at || payload.returnedAt,
+    returnCondition: row.return_condition || payload.returnCondition,
     rejectedReason: row.rejected_reason || payload.rejectedReason,
     updatedAt: row.updated_at || payload.updatedAt || new Date().toISOString(),
   };
@@ -150,6 +151,18 @@ export const borrowService = {
     }
   },
 
+  async deleteTicket(ticketId: string): Promise<boolean> {
+    try {
+      const { error } = await supabase
+        .from("borrow_tickets")
+        .delete()
+        .eq("id", ticketId);
+      return !error;
+    } catch {
+      return false;
+    }
+  },
+
   async fetchNotifications(): Promise<{
     ok: boolean;
     data: CustodianNotification[];
@@ -182,6 +195,31 @@ export const borrowService = {
         created_at: notif.createdAt,
         read: notif.read,
       });
+      return !error;
+    } catch {
+      return false;
+    }
+  },
+
+  async deleteNotification(id: string): Promise<boolean> {
+    try {
+      const { error } = await supabase
+        .from("custodian_notifications")
+        .delete()
+        .eq("id", id);
+      return !error;
+    } catch {
+      return false;
+    }
+  },
+
+  async deleteNotifications(ids: string[]): Promise<boolean> {
+    if (ids.length === 0) return true;
+    try {
+      const { error } = await supabase
+        .from("custodian_notifications")
+        .delete()
+        .in("id", ids);
       return !error;
     } catch {
       return false;

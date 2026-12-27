@@ -133,9 +133,6 @@ export const BorrowRequestModal: React.FC<Props> = ({
 
   if (!isOpen) return null;
 
-  const canIssueDirectly =
-    currentUser?.role === "instructor" || currentUser?.role === "admin";
-
   const submitWithMode = async (issueImmediately: boolean) => {
     setError(null);
 
@@ -202,7 +199,7 @@ export const BorrowRequestModal: React.FC<Props> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await submitWithMode(false);
+    await submitWithMode(true);
   };
 
   return (
@@ -226,8 +223,8 @@ export const BorrowRequestModal: React.FC<Props> = ({
                 New Equipment Borrow Ticket
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Requires training instructor approval before notifying the
-                Property Custodian.
+                Equipment is issued immediately and notifies the Property
+                Custodian.
               </p>
             </div>
           </div>
@@ -424,23 +421,10 @@ export const BorrowRequestModal: React.FC<Props> = ({
             </button>
             <button
               type="submit"
-              className={`rounded-xl px-4 py-2 text-xs font-semibold shadow-sm cursor-pointer ${
-                canIssueDirectly
-                  ? "border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-50"
-                  : "bg-primary-700 hover:bg-primary-800 text-white"
-              }`}
+              className="rounded-xl bg-primary-700 hover:bg-primary-800 px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors cursor-pointer"
             >
-              Submit Pending Ticket
+              Borrow Equipment
             </button>
-            {canIssueDirectly && (
-              <button
-                type="button"
-                onClick={() => submitWithMode(true)}
-                className="rounded-xl bg-primary-700 hover:bg-primary-800 px-4 py-2 text-xs font-semibold text-white shadow-sm cursor-pointer"
-              >
-                Let Student Borrow Now & Notify Custodian
-              </button>
-            )}
           </div>
         </form>
       </div>

@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
+  AlertTriangle,
   ArrowLeft,
   Check,
   Clock,
@@ -7,6 +8,7 @@ import {
   RotateCcw,
   Search,
   Ticket,
+  Trash2,
   X,
 } from "lucide-react";
 import {
@@ -38,7 +40,11 @@ interface Props {
     reason: string,
   ) => Promise<void> | void;
   onMarkBorrowed: (ticket: BorrowTicket) => Promise<void> | void;
-  onMarkReturned: (ticket: BorrowTicket) => Promise<void> | void;
+  onMarkReturned: (
+    ticket: BorrowTicket,
+    returnCondition?: "Working" | "Defective",
+  ) => Promise<void> | void;
+  onDeleteTicket?: (ticket: BorrowTicket) => Promise<void> | void;
   onBackToOverview: () => void;
 }
 
@@ -108,11 +114,27 @@ export const BorrowCenter: React.FC<Props> = ({
   onRejectTicket,
   onMarkBorrowed,
   onMarkReturned,
+  onDeleteTicket,
   onBackToOverview,
 }) => {
   const [filter, setFilter] = useState<TicketFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [ticketToDelete, setTicketToDelete] = useState<BorrowTicket | null>(
+    null,
+  );
+  const isCustodian = currentUser?.role === "admin";
+
+  useEffect(() => {
+    if (!ticketToDelete) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setTicketToDelete(null);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [ticketToDelete]);
 
   const scopedTickets = useMemo(() => {
     const term = searchQuery.trim().toLowerCase();
@@ -189,8 +211,8 @@ export const BorrowCenter: React.FC<Props> = ({
               </span>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Student equipment requests approved by training instructors, with
-              live return tracking for the Property Custodian.
+              Direct equipment borrowing with live return tracking and Property
+              Custodian notifications.
             </p>
           </div>
 
@@ -209,13 +231,17 @@ export const BorrowCenter: React.FC<Props> = ({
             {(
               [
                 { id: "all", label: `All (${counts.all})` },
-                {
-                  id: "pending_instructor",
-                  label: `Pending Approval (${counts.pending})`,
-                },
+                ...(counts.pending > 0
+                  ? [
+                      {
+                        id: "pending_instructor",
+                        label: `Pending Approval (${counts.pending})`,
+                      } as const,
+                    ]
+                  : []),
                 {
                   id: "active",
-                  label: `Approved / Borrowed (${counts.active})`,
+                  label: `Borrowed (${counts.active})`,
                 },
                 { id: "overdue", label: `Overdue (${counts.overdue})` },
                 { id: "returned", label: `Returned (${counts.returned})` },
@@ -295,6 +321,12 @@ export const BorrowCenter: React.FC<Props> = ({
                         {ticket.ticketNumber}
                       </span>
                       <TicketStatusBadge status={ticket.status} />
+                      {ticket.status === "returned" &&
+                        ticket.returnCondition === "Defective" && (
+                          <span className="inline-flex items-center gap-1 rounded-md border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300">
+                            <AlertTriangle size={12} /> Returned Defective
+                          </span>
+                        )}
                     </div>
 
                     <h3 className="text-sm sm:text-base font-heading font-bold text-slate-900 dark:text-white">
@@ -382,14 +414,35 @@ export const BorrowCenter: React.FC<Props> = ({
                     {(ticket.status === "borrowed" ||
                       ticket.status === "overdue") &&
                       canManageReturn && (
-                        <button
-                          type="button"
-                          onClick={() => onMarkReturned(ticket)}
-                          className="inline-flex w-full sm:w-auto justify-center items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
-                        >
-                          <RotateCcw size={14} /> Mark Returned
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => onMarkReturned(ticket, "Working")}
+                            className="inline-flex flex-1 sm:flex-initial justify-center items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
+                          >
+                            <RotateCcw size={14} /> Mark Returned
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onMarkReturned(ticket, "Defective")}
+                            className="inline-flex flex-1 sm:flex-initial justify-center items-center gap-1.5 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950/70 cursor-pointer"
+                          >
+                            <AlertTriangle size={14} /> Return Defective
+                          </button>
+                        </>
                       )}
+                    {isCustodian && onDeleteTicket && (
+                      <button
+                        type="button"
+                        onClick={() => setTicketToDelete(ticket)}
+                        aria-label={`Delete ticket ${ticket.ticketNumber}`}
+                        title="Delete borrow ticket (Property Custodian only)"
+                        className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 dark:hover:border-rose-800 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors cursor-pointer"
+                      >
+                        <Trash2 size={14} />
+                        <span className="sm:hidden">Delete</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -412,6 +465,62 @@ export const BorrowCenter: React.FC<Props> = ({
         selectedFacilityId={selectedFacilityId}
         currentUser={currentUser}
       />
+
+      {/* Delete Borrow Ticket Confirmation Modal (Property Custodian Only) */}
+      {ticketToDelete && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-ticket-title"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xl space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900">
+                <Trash2 size={18} />
+              </div>
+              <div>
+                <h3
+                  id="delete-ticket-title"
+                  className="text-sm font-heading font-bold text-slate-900 dark:text-white"
+                >
+                  Delete Borrow Ticket {ticketToDelete.ticketNumber}?
+                </h3>
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  This will permanently remove the ticket for{" "}
+                  <strong className="text-slate-900 dark:text-white">
+                    {ticketToDelete.itemName}
+                  </strong>{" "}
+                  ({ticketToDelete.studentName}).
+                  {(ticketToDelete.status === "borrowed" ||
+                    ticketToDelete.status === "overdue") &&
+                    " Its borrowed quantity will also be restored to inventory."}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800 pt-3">
+              <button
+                type="button"
+                onClick={() => setTicketToDelete(null)}
+                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const target = ticketToDelete;
+                  setTicketToDelete(null);
+                  await onDeleteTicket?.(target);
+                }}
+                className="rounded-xl bg-rose-600 hover:bg-rose-700 px-4 py-2 text-xs font-semibold text-white shadow-sm cursor-pointer"
+              >
+                Delete Ticket
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

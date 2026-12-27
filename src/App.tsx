@@ -1898,6 +1898,22 @@ export function App() {
             return next;
           });
         }}
+        onDeleteNotification={(id) => {
+          setCustodianNotifications((prev) => {
+            const next = prev.filter((n) => n.id !== id);
+            writeLocalNotifications(next);
+            return next;
+          });
+          borrowService.deleteNotification(id);
+        }}
+        onClearNotifications={() => {
+          setCustodianNotifications((prev) => {
+            const ids = prev.map((n) => n.id);
+            writeLocalNotifications([]);
+            borrowService.deleteNotifications(ids);
+            return [];
+          });
+        }}
         onOpenBorrowCenter={() => setSelectedRoomId("BORROWING")}
       />
 
@@ -2188,9 +2204,13 @@ export function App() {
                       "success",
                     );
                   }}
-                  onMarkReturned={async (ticket) => {
+                  onMarkReturned={async (
+                    ticket,
+                    returnCondition: "Working" | "Defective" = "Working",
+                  ) => {
                     const { ticket: updated, notification } =
-                      markTicketReturned(ticket);
+                      markTicketReturned(ticket, new Date(), returnCondition);
+                    const isDefectiveReturn = returnCondition === "Defective";
                     setBorrowTickets((prev) => {
                       const next = prev.map((t) =>
                         t.id === updated.id ? updated : t,
@@ -2212,6 +2232,13 @@ export function App() {
                       const updatedItem: InventoryItem = {
                         ...targetItem,
                         quantity: nextQty,
+                        ...(isDefectiveReturn
+                          ? {
+                              status: "Defective",
+                              condition: "Defective",
+                              remarks: `Returned defective by ${ticket.studentName} (${ticket.ticketNumber})`,
+                            }
+                          : {}),
                         deployedTo: "",
                         deployedLocation: "",
                         updatedAt: new Date().toISOString(),
@@ -2234,8 +2261,55 @@ export function App() {
                       borrowService.upsertNotification(notification),
                     ]);
                     showToast(
-                      `${updated.itemName} marked returned. Property Custodian notified.`,
-                      "success",
+                      isDefectiveReturn
+                        ? `${updated.itemName} returned as Defective. Item flagged & Custodian notified.`
+                        : `${updated.itemName} marked returned. Property Custodian notified.`,
+                      isDefectiveReturn ? "info" : "success",
+                    );
+                  }}
+                  onDeleteTicket={async (ticket) => {
+                    if (currentUser?.role !== "admin") return;
+                    setBorrowTickets((prev) => {
+                      const next = prev.filter((t) => t.id !== ticket.id);
+                      writeLocalBorrowTickets(next);
+                      return next;
+                    });
+                    if (
+                      (ticket.status === "borrowed" ||
+                        ticket.status === "overdue") &&
+                      ticket.borrowedAt
+                    ) {
+                      const targetItem = itemsRef.current.find(
+                        (i) => i.id === ticket.itemId,
+                      );
+                      if (targetItem) {
+                        const prevQty = Number(targetItem.quantity) || 0;
+                        const nextQty = prevQty + ticket.quantity;
+                        const restoredItem: InventoryItem = {
+                          ...targetItem,
+                          quantity: nextQty,
+                          deployedTo: "",
+                          deployedLocation: "",
+                          updatedAt: new Date().toISOString(),
+                        };
+                        setItems((prev) =>
+                          prev.map((i) =>
+                            i.id === restoredItem.id ? restoredItem : i,
+                          ),
+                        );
+                        recordInventoryLog(
+                          restoredItem,
+                          "updated",
+                          prevQty,
+                          nextQty,
+                        );
+                        inventoryService.upsertItem(restoredItem);
+                      }
+                    }
+                    await borrowService.deleteTicket(ticket.id);
+                    showToast(
+                      `Deleted borrow ticket ${ticket.ticketNumber}.`,
+                      "info",
                     );
                   }}
                   onBackToOverview={() => setSelectedRoomId("ALL")}

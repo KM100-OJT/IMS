@@ -170,4 +170,34 @@ describe("Equipment Borrowing & Ticket Workflow", () => {
     expect(getRoleDisplayLabel("instructor")).toBe("Training Instructor");
     expect(getRoleDisplayLabel("staff")).toBe("Staff");
   });
+
+  it("flags defective returns and notifies the property custodian", () => {
+    const ticket = createBorrowTicket(
+      {
+        item,
+        room,
+        quantity: 1,
+        studentName: "Carlo Mendoza",
+        instructorName: "Training Instructor",
+        instructorEmail: "instructor@km100.edu.ph",
+        purpose: "Class lab",
+        expectedReturnAt: "2026-12-03T17:00",
+      },
+      [],
+    );
+    const { ticket: issued } = approveAndBorrowTicket(ticket, {
+      email: "instructor@km100.edu.ph",
+      fullName: "Training Instructor",
+    });
+    const { ticket: returned, notification } = markTicketReturned(
+      issued,
+      new Date("2026-12-03T16:00:00Z"),
+      "Defective",
+    );
+
+    expect(returned.status).toBe("returned");
+    expect(returned.returnCondition).toBe("Defective");
+    expect(notification.title).toBe("Returned Equipment Defective");
+    expect(notification.message).toContain("Defective");
+  });
 });

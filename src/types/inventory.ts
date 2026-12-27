@@ -443,6 +443,7 @@ export interface BorrowTicket {
   approvedBy?: string;
   borrowedAt?: string;
   returnedAt?: string;
+  returnCondition?: "Working" | "Defective";
   rejectedReason?: string;
   updatedAt: string;
 }
