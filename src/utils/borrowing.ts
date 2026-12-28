@@ -68,7 +68,7 @@ export function canApproveBorrowTicket(
   user: AppUser | null | undefined,
   ticket?: BorrowTicket,
 ): boolean {
-  if (!user) return false;
+  if (!user || user.role === "staff") return false;
   if (user.role === "admin" || user.role === "instructor") return true;
   if (ticket && ticket.instructorEmail) {
     return (

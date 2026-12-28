@@ -351,6 +351,7 @@ export interface AuditStaffMember {
   email: string;
   fullName: string;
   role: UserRole;
+  facilityId?: string;
 }
 
 export interface AuditItemEntry {

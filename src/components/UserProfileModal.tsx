@@ -9,6 +9,8 @@ import {
   CheckCircle2,
   Check,
   UserPlus,
+  Edit,
+  Trash2,
 } from "lucide-react";
 import {
   AppUser,
@@ -19,6 +21,8 @@ import {
 import {
   updateUserProfile,
   provisionAccountByCustodian,
+  updateEmployeeAccountByCustodian,
+  deleteEmployeeAccountByCustodian,
   listInstitutionalStaff,
 } from "../utils/auth";
 
@@ -39,6 +43,7 @@ export const UserProfileModal: React.FC<Props> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<"profile" | "accounts">("profile");
   const [fullName, setFullName] = useState(currentUser.fullName || "");
+  const [email, setEmail] = useState(currentUser.email || "");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -58,12 +63,27 @@ export const UserProfileModal: React.FC<Props> = ({
   const [isCreatingAccount, setIsCreatingAccount] = useState(false);
   const [accountErrorMsg, setAccountErrorMsg] = useState("");
   const [accountSuccessMsg, setAccountSuccessMsg] = useState("");
+  const [editingMemberEmail, setEditingMemberEmail] = useState<string | null>(
+    null,
+  );
+  const [editMemberName, setEditMemberName] = useState("");
+  const [editMemberCompany, setEditMemberCompany] =
+    useState(DEFAULT_FACILITY_ID);
+  const [editMemberRole, setEditMemberRole] = useState<"staff" | "instructor">(
+    "staff",
+  );
+  const [isSavingMember, setIsSavingMember] = useState(false);
+  const [confirmDeleteEmail, setConfirmDeleteEmail] = useState<string | null>(
+    null,
+  );
+  const [isDeletingMember, setIsDeletingMember] = useState(false);
 
   // Reset draft fields whenever opened or currentUser changes
   React.useEffect(() => {
     if (isOpen) {
       setActiveTab("profile");
       setFullName(currentUser.fullName || "");
+      setEmail(currentUser.email || "");
       setNewPassword("");
       setConfirmPassword("");
       setShowPassword(false);
@@ -78,6 +98,8 @@ export const UserProfileModal: React.FC<Props> = ({
       setShowEmpPassword(false);
       setAccountErrorMsg("");
       setAccountSuccessMsg("");
+      setEditingMemberEmail(null);
+      setConfirmDeleteEmail(null);
       if (currentUser.role === "admin") {
         listInstitutionalStaff()
           .then(setStaffMembers)
@@ -126,6 +148,11 @@ export const UserProfileModal: React.FC<Props> = ({
       return;
     }
 
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setErrorMsg("Please enter a valid email address.");
+      return;
+    }
+
     if (newPassword) {
       if (!isPasswordMet) {
         setErrorMsg(
@@ -145,6 +172,7 @@ export const UserProfileModal: React.FC<Props> = ({
     try {
       const res = await updateUserProfile({
         fullName: fullName.trim(),
+        email: email.trim(),
         newPassword: isChangingPassword ? newPassword.trim() : undefined,
       });
 
@@ -341,6 +369,20 @@ export const UserProfileModal: React.FC<Props> = ({
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="e.g. Property Custodian"
+                  className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-primary-500/40 text-slate-900 dark:text-slate-100 transition-colors"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Email / Gmail Address
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@gmail.com"
                   className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-primary-500/40 text-slate-900 dark:text-slate-100 transition-colors"
                 />
               </div>
@@ -683,30 +725,258 @@ export const UserProfileModal: React.FC<Props> = ({
                   Registered Personnel ({staffMembers.length})
                 </span>
               </div>
-              <div className="max-h-40 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30">
+              <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30">
                 {staffMembers.length === 0 ? (
                   <p className="p-3 text-xs text-slate-500 dark:text-slate-400 text-center">
                     No personnel accounts found yet.
                   </p>
                 ) : (
-                  staffMembers.map((m) => (
-                    <div
-                      key={m.id}
-                      className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-semibold text-slate-800 dark:text-slate-200 truncate">
-                          {m.fullName}
-                        </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                          {m.email}
-                        </p>
+                  staffMembers.map((m) => {
+                    const isEditing = editingMemberEmail === m.email;
+                    const isConfirmingDelete = confirmDeleteEmail === m.email;
+                    const fac = DEFAULT_FACILITIES.find(
+                      (f) => f.id === (m.facilityId || DEFAULT_FACILITY_ID),
+                    );
+                    const isAdminMember = m.role === "admin";
+
+                    return (
+                      <div key={m.id} className="px-3 py-2 text-xs space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                              {m.fullName}
+                            </p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                              {m.email}
+                              {fac ? ` · ${fac.shortName || fac.code}` : ""}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="rounded-md bg-slate-200/80 dark:bg-slate-700 px-2 py-0.5 text-[11px] font-semibold capitalize text-slate-700 dark:text-slate-200">
+                              {isAdminMember ? "Custodian" : m.role}
+                            </span>
+                            {!isAdminMember && (
+                              <>
+                                <button
+                                  type="button"
+                                  title={`Edit ${m.fullName}`}
+                                  aria-label={`Edit ${m.fullName}`}
+                                  onClick={() => {
+                                    setConfirmDeleteEmail(null);
+                                    setAccountErrorMsg("");
+                                    setAccountSuccessMsg("");
+                                    if (isEditing) {
+                                      setEditingMemberEmail(null);
+                                    } else {
+                                      const facId =
+                                        m.facilityId || DEFAULT_FACILITY_ID;
+                                      setEditingMemberEmail(m.email);
+                                      setEditMemberName(m.fullName);
+                                      setEditMemberCompany(facId);
+                                      setEditMemberRole(
+                                        facId === DEFAULT_FACILITY_ID &&
+                                          m.role === "instructor"
+                                          ? "instructor"
+                                          : "staff",
+                                      );
+                                    }
+                                  }}
+                                  className="p-1 rounded-lg text-slate-500 hover:text-primary-700 hover:bg-slate-200/60 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                                >
+                                  <Edit size={13} />
+                                </button>
+                                <button
+                                  type="button"
+                                  title={`Delete ${m.fullName}`}
+                                  aria-label={`Delete ${m.fullName}`}
+                                  onClick={() => {
+                                    setEditingMemberEmail(null);
+                                    setAccountErrorMsg("");
+                                    setAccountSuccessMsg("");
+                                    setConfirmDeleteEmail(
+                                      isConfirmingDelete ? null : m.email,
+                                    );
+                                  }}
+                                  className="p-1 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:text-slate-400 dark:hover:text-rose-400 dark:hover:bg-rose-950/50 transition-colors cursor-pointer"
+                                >
+                                  <Trash2 size={13} />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+
+                        {isEditing && (
+                          <div className="pt-2 border-t border-slate-200/80 dark:border-slate-700/70 space-y-2">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                              <input
+                                type="text"
+                                value={editMemberName}
+                                onChange={(e) =>
+                                  setEditMemberName(e.target.value)
+                                }
+                                aria-label="Edit employee full name"
+                                placeholder="Full Name"
+                                className="w-full px-2.5 py-1.5 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary-500/40"
+                              />
+                              <select
+                                value={editMemberCompany}
+                                aria-label="Edit employee company"
+                                onChange={(e) => {
+                                  const next = e.target.value;
+                                  setEditMemberCompany(next);
+                                  if (next !== DEFAULT_FACILITY_ID) {
+                                    setEditMemberRole("staff");
+                                  }
+                                }}
+                                className="w-full px-2.5 py-1.5 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary-500/40"
+                              >
+                                {DEFAULT_FACILITIES.map((f) => (
+                                  <option key={f.id} value={f.id}>
+                                    {f.shortName || f.name}
+                                  </option>
+                                ))}
+                              </select>
+                              <select
+                                disabled={
+                                  editMemberCompany !== DEFAULT_FACILITY_ID
+                                }
+                                value={
+                                  editMemberCompany === DEFAULT_FACILITY_ID
+                                    ? editMemberRole
+                                    : "staff"
+                                }
+                                aria-label="Edit employee role"
+                                onChange={(e) =>
+                                  setEditMemberRole(
+                                    e.target.value as "staff" | "instructor",
+                                  )
+                                }
+                                className="w-full px-2.5 py-1.5 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary-500/40 disabled:opacity-60"
+                              >
+                                <option value="staff">Staff</option>
+                                {editMemberCompany === DEFAULT_FACILITY_ID && (
+                                  <option value="instructor">
+                                    Training Instructor
+                                  </option>
+                                )}
+                              </select>
+                            </div>
+                            <div className="flex justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setEditingMemberEmail(null)}
+                                className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isSavingMember}
+                                onClick={async () => {
+                                  setAccountErrorMsg("");
+                                  setAccountSuccessMsg("");
+                                  setIsSavingMember(true);
+                                  try {
+                                    const res =
+                                      await updateEmployeeAccountByCustodian({
+                                        id: m.id,
+                                        email: m.email,
+                                        fullName: editMemberName,
+                                        role:
+                                          editMemberCompany ===
+                                          DEFAULT_FACILITY_ID
+                                            ? editMemberRole
+                                            : "staff",
+                                        facilityId: editMemberCompany,
+                                      });
+                                    if (res.success) {
+                                      setEditingMemberEmail(null);
+                                      setAccountSuccessMsg(
+                                        `Updated account for ${editMemberName.trim()}.`,
+                                      );
+                                      listInstitutionalStaff()
+                                        .then(setStaffMembers)
+                                        .catch(() => {});
+                                    } else {
+                                      setAccountErrorMsg(
+                                        res.error ||
+                                          "Unable to update employee account.",
+                                      );
+                                    }
+                                  } finally {
+                                    setIsSavingMember(false);
+                                  }
+                                }}
+                                className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-primary-700 hover:bg-primary-800 text-white disabled:opacity-50 cursor-pointer"
+                              >
+                                {isSavingMember ? "Saving..." : "Save"}
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {isConfirmingDelete && (
+                          <div className="pt-2 border-t border-rose-200 dark:border-rose-900/60 flex items-center justify-between gap-2 bg-rose-50/70 dark:bg-rose-950/30 -mx-1 px-2 py-1.5 rounded-lg">
+                            <span className="text-[11px] font-medium text-rose-700 dark:text-rose-300">
+                              Delete {m.fullName}? This removes their access.
+                            </span>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteEmail(null)}
+                                className="px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isDeletingMember}
+                                onClick={async () => {
+                                  setAccountErrorMsg("");
+                                  setAccountSuccessMsg("");
+                                  setIsDeletingMember(true);
+                                  try {
+                                    const res =
+                                      await deleteEmployeeAccountByCustodian({
+                                        id: m.id,
+                                        email: m.email,
+                                      });
+                                    if (res.success) {
+                                      setConfirmDeleteEmail(null);
+                                      setStaffMembers((prev) =>
+                                        prev.filter(
+                                          (item) =>
+                                            item.email.toLowerCase() !==
+                                            m.email.toLowerCase(),
+                                        ),
+                                      );
+                                      setAccountSuccessMsg(
+                                        `Deleted account for ${m.fullName}.`,
+                                      );
+                                      listInstitutionalStaff()
+                                        .then(setStaffMembers)
+                                        .catch(() => {});
+                                    } else {
+                                      setAccountErrorMsg(
+                                        res.error ||
+                                          "Unable to delete employee account.",
+                                      );
+                                    }
+                                  } finally {
+                                    setIsDeletingMember(false);
+                                  }
+                                }}
+                                className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-50 cursor-pointer"
+                              >
+                                {isDeletingMember ? "Deleting..." : "Delete"}
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
-                      <span className="shrink-0 rounded-md bg-slate-200/80 dark:bg-slate-700 px-2 py-0.5 text-[11px] font-semibold capitalize text-slate-700 dark:text-slate-200">
-                        {m.role === "admin" ? "Custodian" : m.role}
-                      </span>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
             </div>

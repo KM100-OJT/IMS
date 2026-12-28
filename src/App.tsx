@@ -119,6 +119,17 @@ import {
 } from "./utils/status";
 import { generateRoomId } from "./utils/ids";
 import { applyTenantTheme } from "./utils/theme";
+import { useToast } from "./hooks/useToast";
+import {
+  STORAGE_KEY_ROOMS,
+  STORAGE_KEY_ITEMS,
+  STORAGE_KEY_COLUMNS,
+  STORAGE_KEY_HIDDEN_COLS,
+  STORAGE_KEY_FACILITIES,
+  STORAGE_KEY_TUTORIAL_COMPLETED,
+  readStoredArray,
+  useInventoryStorageSync,
+} from "./hooks/useInventoryStorage";
 import {
   Search,
   Filter,
@@ -135,68 +146,24 @@ import {
   QrCode,
 } from "lucide-react";
 
-const STORAGE_KEY_ROOMS = "km100_inventory_rooms_v1";
-const STORAGE_KEY_ITEMS = "km100_inventory_items_v1";
-const STORAGE_KEY_COLUMNS = "km100_inventory_columns_v1";
-const STORAGE_KEY_HIDDEN_COLS = "km100_hidden_columns_v1";
-const STORAGE_KEY_FACILITIES = "km100_facilities_v1";
-const STORAGE_KEY_TUTORIAL_COMPLETED = "km100_tutorial_completed_v1";
-
 export function App() {
   // ── State Initialization ──────────────────────────────────────────
   // defaultData.ts (43KB) is lazy-loaded below — only fetched when localStorage is empty
-  const [facilities, setFacilities] = useState<Facility[]>(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY_FACILITIES);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch {
-      // ignore
-    }
-    return DEFAULT_FACILITIES;
-  });
-  const [rooms, setRooms] = useState<Room[]>(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY_ROOMS);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch {}
-    return DEFAULT_ROOMS;
-  });
-  const [items, setItems] = useState<InventoryItem[]>(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY_ITEMS);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch {}
-    return DEFAULT_ITEMS;
-  });
-  const [columns, setColumns] = useState<ColumnDefinition[]>(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY_COLUMNS);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch {}
-    return DEFAULT_COLUMNS;
-  });
-  const [hiddenColumnIds, setHiddenColumnIds] = useState<string[]>(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY_HIDDEN_COLS);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch {}
-    return [];
-  });
+  const [facilities, setFacilities] = useState<Facility[]>(() =>
+    readStoredArray(STORAGE_KEY_FACILITIES, DEFAULT_FACILITIES),
+  );
+  const [rooms, setRooms] = useState<Room[]>(() =>
+    readStoredArray(STORAGE_KEY_ROOMS, DEFAULT_ROOMS),
+  );
+  const [items, setItems] = useState<InventoryItem[]>(() =>
+    readStoredArray(STORAGE_KEY_ITEMS, DEFAULT_ITEMS),
+  );
+  const [columns, setColumns] = useState<ColumnDefinition[]>(() =>
+    readStoredArray(STORAGE_KEY_COLUMNS, DEFAULT_COLUMNS),
+  );
+  const [hiddenColumnIds, setHiddenColumnIds] = useState<string[]>(() =>
+    readStoredArray(STORAGE_KEY_HIDDEN_COLS, [], false),
+  );
   const [currentUser, setCurrentUser] = useState<AppUser | null>(() =>
     getStoredUser(),
   );
@@ -214,7 +181,6 @@ export function App() {
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const [isBarcodeScanOpen, setIsBarcodeScanOpen] = useState(false);
   const localMutationVersionRef = useRef(0);
-  const toastTimerRef = useRef<number | null>(null);
   const itemsRef = useRef<InventoryItem[]>(items);
   itemsRef.current = items;
 
@@ -478,8 +444,10 @@ export function App() {
   // Borrowing & tickets are exclusive to KM100; hide and exit the view for
   // any other company.
   const supportsBorrowing = useMemo(
-    () => facilitySupportsBorrowing(selectedFacilityId, facilities),
-    [selectedFacilityId, facilities],
+    () =>
+      currentUser?.role !== "staff" &&
+      facilitySupportsBorrowing(selectedFacilityId, facilities),
+    [currentUser?.role, selectedFacilityId, facilities],
   );
 
   useEffect(() => {
@@ -574,10 +542,7 @@ export function App() {
     onConfirm: () => void;
   } | null>(null);
 
-  const [toast, setToast] = useState<{
-    message: string;
-    type: "success" | "error" | "info";
-  } | null>(null);
+  const { toast, setToast, showToast } = useToast(3500);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -595,76 +560,13 @@ export function App() {
   }, []);
 
   // ── Persistence Effects (Safe against quota/private-mode errors) ─
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_ROOMS, JSON.stringify(rooms));
-    } catch {
-      // ignore storage quota errors
-    }
-  }, [rooms]);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      try {
-        localStorage.setItem(STORAGE_KEY_ITEMS, JSON.stringify(items));
-      } catch {
-        // ignore storage quota errors
-      }
-    }, 250);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [items]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_COLUMNS, JSON.stringify(columns));
-    } catch {
-      // ignore storage quota errors
-    }
-  }, [columns]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(
-        STORAGE_KEY_HIDDEN_COLS,
-        JSON.stringify(hiddenColumnIds),
-      );
-    } catch {
-      // ignore storage quota errors
-    }
-  }, [hiddenColumnIds]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_FACILITIES, JSON.stringify(facilities));
-    } catch {
-      // ignore storage quota errors
-    }
-  }, [facilities]);
-
-  // ── Toast Helper ────────────────────────────────────────────────
-  const showToast = useCallback(
-    (message: string, type: "success" | "error" | "info" = "success") => {
-      if (toastTimerRef.current !== null) {
-        window.clearTimeout(toastTimerRef.current);
-      }
-      setToast({ message, type });
-      toastTimerRef.current = window.setTimeout(() => {
-        setToast(null);
-        toastTimerRef.current = null;
-      }, 3500);
-    },
-    [],
-  );
-
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current !== null) {
-        window.clearTimeout(toastTimerRef.current);
-      }
-    };
-  }, []);
+  useInventoryStorageSync({
+    facilities,
+    rooms,
+    items,
+    columns,
+    hiddenColumnIds,
+  });
 
   useEffect(() => {
     if (!currentUser) return;

@@ -105,7 +105,7 @@ export interface FetchResult<T> {
 }
 
 const mapDbRoom = (r: any): Room => {
-  let facility = r.facility;
+  let facility = r.facility_id || r.facility;
   const desc = r.description || "";
   if (!facility && desc.includes("[FACILITY:")) {
     const match = desc.match(/\[FACILITY:([A-Za-z0-9_-]+)\]/);
@@ -151,6 +151,29 @@ const mapDbColumn = (c: any): ColumnDefinition => ({
     c.id === "units" ||
     c.id === "status",
 });
+
+function mapRoomToDb(
+  room: Room,
+  updatedAt: string,
+  includeFacilityColumn = true,
+) {
+  const facility = normalizeFacilityId(room.facility || "fac-km100-stc");
+  const baseDesc = (room.description || "")
+    .replace(/\s*\[FACILITY:[A-Za-z0-9_-]+\]/g, "")
+    .trim();
+  const row: Record<string, unknown> = {
+    id: room.id,
+    name: room.name,
+    description: baseDesc
+      ? `${baseDesc} [FACILITY:${facility}]`
+      : `[FACILITY:${facility}]`,
+    updated_at: updatedAt,
+  };
+  if (includeFacilityColumn) {
+    row.facility_id = facility;
+  }
+  return row;
+}
 
 export const inventoryService = {
   /** Fetch all facilities from Supabase (gracefully ignores missing table if migration 003 not yet applied) */
@@ -400,20 +423,15 @@ export const inventoryService = {
   /** Save or update a facility room in Supabase */
   async upsertRoom(room: Room): Promise<boolean> {
     try {
-      const facility = normalizeFacilityId(room.facility || "fac-km100-stc");
-      const baseDesc = (room.description || "")
-        .replace(/\s*\[FACILITY:[A-Za-z0-9_-]+\]/g, "")
-        .trim();
-      const enrichedDesc = baseDesc
-        ? `${baseDesc} [FACILITY:${facility}]`
-        : `[FACILITY:${facility}]`;
-
-      const { error } = await supabase.from("rooms").upsert({
-        id: room.id,
-        name: room.name,
-        description: enrichedDesc,
-        updated_at: new Date().toISOString(),
-      });
+      const now = new Date().toISOString();
+      let { error } = await supabase
+        .from("rooms")
+        .upsert(mapRoomToDb(room, now, true));
+      if (error && /facility_id/i.test(error.message || "")) {
+        ({ error } = await supabase
+          .from("rooms")
+          .upsert(mapRoomToDb(room, now, false)));
+      }
       if (error) throw error;
       return true;
     } catch (err) {
@@ -427,21 +445,14 @@ export const inventoryService = {
     if (rooms.length === 0) return true;
     try {
       const now = new Date().toISOString();
-      const rows = rooms.map((room) => {
-        const facility = normalizeFacilityId(room.facility || "fac-km100-stc");
-        const baseDesc = (room.description || "")
-          .replace(/\s*\[FACILITY:[A-Za-z0-9_-]+\]/g, "")
-          .trim();
-        return {
-          id: room.id,
-          name: room.name,
-          description: baseDesc
-            ? `${baseDesc} [FACILITY:${facility}]`
-            : `[FACILITY:${facility}]`,
-          updated_at: now,
-        };
-      });
-      const { error } = await supabase.from("rooms").upsert(rows);
+      let { error } = await supabase
+        .from("rooms")
+        .upsert(rooms.map((room) => mapRoomToDb(room, now, true)));
+      if (error && /facility_id/i.test(error.message || "")) {
+        ({ error } = await supabase
+          .from("rooms")
+          .upsert(rooms.map((room) => mapRoomToDb(room, now, false))));
+      }
       if (error) throw error;
       return true;
     } catch (err) {

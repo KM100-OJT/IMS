@@ -113,8 +113,10 @@ export const MobileNav: React.FC<Props> = React.memo(
     }, [facilities, effectiveFacilityId]);
 
     const supportsBorrowing = useMemo(
-      () => facilitySupportsBorrowing(effectiveFacilityId, facilities),
-      [effectiveFacilityId, facilities],
+      () =>
+        userRole !== "staff" &&
+        facilitySupportsBorrowing(effectiveFacilityId, facilities),
+      [userRole, effectiveFacilityId, facilities],
     );
 
     const filteredFacilities = useMemo(() => {

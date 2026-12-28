@@ -114,11 +114,11 @@ export const InventoryBarChart: React.FC<Props> = React.memo(
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Metric Toggle: Total Units vs Unique Items */}
-            <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 p-0.5">
+            <div className="inline-flex h-8 items-center rounded-md border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/70 p-0.5">
               <button
                 type="button"
                 onClick={() => setMetric("totalQty")}
-                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                className={`h-full rounded px-2.5 text-xs font-semibold transition-colors cursor-pointer ${
                   metric === "totalQty"
                     ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm"
                     : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
@@ -129,7 +129,7 @@ export const InventoryBarChart: React.FC<Props> = React.memo(
               <button
                 type="button"
                 onClick={() => setMetric("itemCount")}
-                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                className={`h-full rounded px-2.5 text-xs font-semibold transition-colors cursor-pointer ${
                   metric === "itemCount"
                     ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm"
                     : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
@@ -141,16 +141,16 @@ export const InventoryBarChart: React.FC<Props> = React.memo(
 
             <div className="flex items-center gap-1.5">
               {/* Granularity Toggle: Monthly vs Yearly */}
-              <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 p-0.5">
+              <div className="inline-flex h-8 items-center rounded-md border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/70 p-0.5">
                 <button
                   type="button"
                   onClick={() => {
                     setGranularity("monthly");
                     setActiveKey(null);
                   }}
-                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                  className={`h-full rounded px-2.5 text-xs font-semibold transition-colors cursor-pointer ${
                     granularity === "monthly"
-                      ? "bg-primary-700 text-white shadow-sm"
+                      ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm"
                       : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
                   }`}
                 >
@@ -162,9 +162,9 @@ export const InventoryBarChart: React.FC<Props> = React.memo(
                     setGranularity("yearly");
                     setActiveKey(null);
                   }}
-                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                  className={`h-full rounded px-2.5 text-xs font-semibold transition-colors cursor-pointer ${
                     granularity === "yearly"
-                      ? "bg-primary-700 text-white shadow-sm"
+                      ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm"
                       : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
                   }`}
                 >
@@ -172,24 +172,32 @@ export const InventoryBarChart: React.FC<Props> = React.memo(
                 </button>
               </div>
 
-              {/* Year Filter (Monthly mode) */}
-              {granularity === "monthly" && (
-                <select
-                  aria-label="Select chart year"
-                  value={effectiveYear}
-                  onChange={(e) => {
-                    setSelectedYear(Number(e.target.value));
-                    setActiveKey(null);
-                  }}
-                  className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-xs font-semibold tabular-nums text-slate-800 dark:text-slate-200 focus:border-primary-500 focus:outline-none cursor-pointer"
-                >
-                  {availableYears.map((yr) => (
-                    <option key={yr} value={yr}>
-                      {yr}
-                    </option>
-                  ))}
-                </select>
-              )}
+              {/* Year Filter (Dropdown only when multiple years exist; static pill otherwise) */}
+              {granularity === "monthly" &&
+                (availableYears.length > 1 ? (
+                  <select
+                    aria-label="Select chart year"
+                    value={effectiveYear}
+                    onChange={(e) => {
+                      setSelectedYear(Number(e.target.value));
+                      setActiveKey(null);
+                    }}
+                    className="h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-200 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700/60 focus:border-primary-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 transition-colors cursor-pointer"
+                  >
+                    {availableYears.map((yr) => (
+                      <option key={yr} value={yr}>
+                        {yr}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <span
+                    title={`Showing ${effectiveYear} monthly inventory trends`}
+                    className="inline-flex h-8 items-center rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-2.5 text-xs font-semibold tabular-nums text-slate-600 dark:text-slate-300"
+                  >
+                    {effectiveYear}
+                  </span>
+                ))}
             </div>
           </div>
         </div>

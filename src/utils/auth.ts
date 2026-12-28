@@ -7,6 +7,37 @@ import {
 } from "../types/inventory";
 import { ORGANIZATION } from "../config/organization";
 import { createEphemeralSupabaseClient, supabase } from "./supabaseClient";
+import {
+  createSalt,
+  hashPassword,
+  hashPasswordLegacySha256,
+} from "./authCrypto";
+import {
+  getInstitutionalPasskeys,
+  isAuthorizedAdminPasskey,
+  isAuthorizedInstructorPasskey,
+  isAuthorizedStaffPasskey,
+} from "./passkeys";
+
+export {
+  DEFAULT_PASSKEY,
+  DEFAULT_ADMIN_PASSKEY,
+  DEFAULT_STAFF_PASSKEY,
+  DEFAULT_INSTRUCTOR_PASSKEY,
+  PASSKEYS_STORAGE_KEY,
+  VALID_STAFF_PASSKEYS,
+  VALID_INSTRUCTOR_PASSKEYS,
+  VALID_ADMIN_PASSKEYS,
+  VALID_INSTITUTIONAL_PASSKEYS,
+  getInstitutionalPasskeys,
+  updateInstitutionalPasskeys,
+  resetInstitutionalPasskeys,
+  isAuthorizedPasskey,
+  isAuthorizedStaffPasskey,
+  isAuthorizedInstructorPasskey,
+  isAuthorizedAdminPasskey,
+} from "./passkeys";
+export type { InstitutionalPasskeys } from "./passkeys";
 
 const AUTH_STORAGE_KEY = "km100_auth_user_v1";
 const REGISTERED_ACCOUNTS_KEY = "km100_registered_accounts_v1";
@@ -53,65 +84,6 @@ function writeRegisteredAccounts(accounts: RegisteredAccount[]): void {
   } catch {
     // Storage disabled or quota exceeded
   }
-}
-
-function bytesToHex(bytes: Uint8Array): string {
-  return Array.from(bytes)
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
-}
-
-function createSalt(): string {
-  if (typeof crypto === "undefined" || !crypto.getRandomValues) {
-    throw new Error(
-      "Secure random number generation (Web Crypto API) is required.",
-    );
-  }
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  return bytesToHex(bytes);
-}
-
-const PBKDF2_ITERATIONS = 100_000;
-
-async function hashPassword(password: string, salt: string): Promise<string> {
-  if (typeof crypto === "undefined" || !crypto.subtle) {
-    throw new Error(
-      "Secure password hashing (Web Crypto SubtleCrypto) requires a secure context (HTTPS or localhost).",
-    );
-  }
-  const encoder = new TextEncoder();
-  const keyMaterial = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(password),
-    "PBKDF2",
-    false,
-    ["deriveBits"],
-  );
-  const derivedBits = await crypto.subtle.deriveBits(
-    {
-      name: "PBKDF2",
-      salt: encoder.encode(salt),
-      iterations: PBKDF2_ITERATIONS,
-      hash: "SHA-256",
-    },
-    keyMaterial,
-    256,
-  );
-  return `pbkdf2$${bytesToHex(new Uint8Array(derivedBits))}`;
-}
-
-// Legacy SHA-256 verifier for migrating existing local accounts on sign-in
-async function hashPasswordLegacySha256(
-  password: string,
-  salt: string,
-): Promise<string | null> {
-  if (typeof crypto === "undefined" || !crypto.subtle) return null;
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(`${salt}:${password}`),
-  );
-  return bytesToHex(new Uint8Array(digest));
 }
 
 // Institutional account directory metadata (no embedded plaintext credentials)
@@ -186,270 +158,6 @@ export function setStoredUser(user: AppUser | null): void {
   } catch {
     // LocalStorage quota or disabled
   }
-}
-
-// Institutional security passkeys. Staff and Training Instructor each have a
-// distinct key; the Property Custodian can rotate either one at any time.
-export const DEFAULT_PASSKEY = "KM100-2026";
-export const DEFAULT_ADMIN_PASSKEY = DEFAULT_PASSKEY;
-export const DEFAULT_STAFF_PASSKEY = "KM100-STAFF-2026";
-export const DEFAULT_INSTRUCTOR_PASSKEY = "KM100-INSTRUCTOR-2026";
-export const PASSKEYS_STORAGE_KEY = "km100_institutional_passkeys_v1";
-
-export const VALID_STAFF_PASSKEYS = [
-  DEFAULT_STAFF_PASSKEY,
-  DEFAULT_PASSKEY,
-  "KM100-STAFF-2025",
-  "km100staff2026",
-  "km100staff2025",
-  "km100staff",
-  "KM100",
-];
-
-export const VALID_INSTRUCTOR_PASSKEYS = [
-  DEFAULT_INSTRUCTOR_PASSKEY,
-  "KM100-INSTRUCTOR-2025",
-  "km100instructor2026",
-  "km100instructor2025",
-  "km100instructor",
-  "KM100INSTRUCTOR",
-];
-
-export const VALID_ADMIN_PASSKEYS = [
-  DEFAULT_ADMIN_PASSKEY,
-  "KM100-ADMIN-2026",
-  "KM100-ADMIN-2025",
-  "KM100-2025",
-  "km1002026",
-  "km100admin2026",
-  "km100admin2025",
-  "km100admin",
-  "KM100ADMIN",
-  "KM100",
-];
-
-export const VALID_INSTITUTIONAL_PASSKEYS = Array.from(
-  new Set([
-    ...VALID_ADMIN_PASSKEYS,
-    ...VALID_STAFF_PASSKEYS,
-    ...VALID_INSTRUCTOR_PASSKEYS,
-  ]),
-);
-
-export interface InstitutionalPasskeys {
-  /** Legacy alias retained as the custodian/admin key. */
-  passkey: string;
-  adminPasskey: string;
-  staffPasskey: string;
-  instructorPasskey: string;
-}
-
-function defaultInstitutionalPasskeys(): InstitutionalPasskeys {
-  return {
-    passkey: DEFAULT_ADMIN_PASSKEY,
-    adminPasskey: DEFAULT_ADMIN_PASSKEY,
-    staffPasskey: DEFAULT_STAFF_PASSKEY,
-    instructorPasskey: DEFAULT_INSTRUCTOR_PASSKEY,
-  };
-}
-
-export function getInstitutionalPasskeys(): InstitutionalPasskeys {
-  if (typeof window === "undefined" || !window.localStorage) {
-    return defaultInstitutionalPasskeys();
-  }
-  try {
-    const raw = localStorage.getItem(PASSKEYS_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      const legacyKey = parsed.passkey;
-      const adminPasskey =
-        parsed.adminPasskey || legacyKey || DEFAULT_ADMIN_PASSKEY;
-      const staffPasskey =
-        parsed.staffPasskey || legacyKey || DEFAULT_STAFF_PASSKEY;
-      const instructorPasskey =
-        parsed.instructorPasskey || DEFAULT_INSTRUCTOR_PASSKEY;
-      return {
-        passkey: adminPasskey,
-        adminPasskey,
-        staffPasskey,
-        instructorPasskey,
-      };
-    }
-  } catch (e) {
-    console.warn("Failed to read passkeys from localStorage", e);
-  }
-  return defaultInstitutionalPasskeys();
-}
-
-export function updateInstitutionalPasskeys(
-  newPasskeys: Partial<InstitutionalPasskeys>,
-): { success: boolean; passkeys: InstitutionalPasskeys; error?: string } {
-  const current = getInstitutionalPasskeys();
-  const pick = (value: string | undefined, fallback: string) =>
-    value !== undefined && value.trim() ? value.trim() : fallback;
-
-  const adminPasskey = pick(
-    newPasskeys.adminPasskey ?? newPasskeys.passkey,
-    current.adminPasskey,
-  );
-  const staffPasskey = pick(newPasskeys.staffPasskey, current.staffPasskey);
-  const instructorPasskey = pick(
-    newPasskeys.instructorPasskey,
-    current.instructorPasskey,
-  );
-
-  if (adminPasskey.length < 6) {
-    return {
-      success: false,
-      passkeys: current,
-      error: "Custodian passkey must be at least 6 characters long.",
-    };
-  }
-  if (staffPasskey.length < 6) {
-    return {
-      success: false,
-      passkeys: current,
-      error: "Staff passkey must be at least 6 characters long.",
-    };
-  }
-  if (instructorPasskey.length < 6) {
-    return {
-      success: false,
-      passkeys: current,
-      error: "Training Instructor passkey must be at least 6 characters long.",
-    };
-  }
-  if (
-    staffPasskey.replace(/[-\s]/g, "").toLowerCase() ===
-    instructorPasskey.replace(/[-\s]/g, "").toLowerCase()
-  ) {
-    return {
-      success: false,
-      passkeys: current,
-      error: "Staff and Training Instructor passkeys must be different.",
-    };
-  }
-
-  const updated: InstitutionalPasskeys = {
-    passkey: adminPasskey,
-    adminPasskey,
-    staffPasskey,
-    instructorPasskey,
-  };
-
-  try {
-    if (typeof window !== "undefined" && window.localStorage) {
-      localStorage.setItem(PASSKEYS_STORAGE_KEY, JSON.stringify(updated));
-    }
-  } catch (e) {
-    console.error("Failed to write passkeys to localStorage", e);
-    return {
-      success: false,
-      passkeys: current,
-      error: "Failed to persist new passkeys to storage.",
-    };
-  }
-
-  // Best-effort sync to server-side institutional_passkeys table (admin-only RPC)
-  try {
-    Promise.resolve(
-      supabase.rpc("rotate_institutional_passkeys", {
-        p_admin_passkey: adminPasskey,
-        p_staff_passkey: staffPasskey,
-        p_instructor_passkey: instructorPasskey,
-      }),
-    ).catch(() => {});
-  } catch {
-    // Offline or RPC not yet deployed
-  }
-
-  return { success: true, passkeys: updated };
-}
-
-export function resetInstitutionalPasskeys(): InstitutionalPasskeys {
-  const defaults = defaultInstitutionalPasskeys();
-  try {
-    if (typeof window !== "undefined" && window.localStorage) {
-      localStorage.removeItem(PASSKEYS_STORAGE_KEY);
-    }
-  } catch (e) {
-    console.error("Failed to reset passkeys", e);
-  }
-  try {
-    Promise.resolve(
-      supabase.rpc("rotate_institutional_passkeys", {
-        p_admin_passkey: defaults.adminPasskey,
-        p_staff_passkey: defaults.staffPasskey,
-        p_instructor_passkey: defaults.instructorPasskey,
-      }),
-    ).catch(() => {});
-  } catch {
-    // Offline or RPC not yet deployed
-  }
-  return defaults;
-}
-
-function hasCustomPasskeys(): boolean {
-  try {
-    return (
-      typeof window !== "undefined" &&
-      Boolean(window.localStorage?.getItem(PASSKEYS_STORAGE_KEY))
-    );
-  } catch {
-    return false;
-  }
-}
-
-function normalizePasskey(key: string): string {
-  return (key || "").trim().replace(/[-\s]/g, "").toLowerCase();
-}
-
-export function isAuthorizedPasskey(key: string): boolean {
-  const clean = normalizePasskey(key);
-  if (!clean) return false;
-  const current = getInstitutionalPasskeys();
-  const activeKeys = [
-    current.adminPasskey,
-    current.staffPasskey,
-    current.instructorPasskey,
-  ];
-  if (activeKeys.some((k) => normalizePasskey(k) === clean)) return true;
-  if (hasCustomPasskeys()) return false;
-  return VALID_INSTITUTIONAL_PASSKEYS.some(
-    (k) => normalizePasskey(k) === clean,
-  );
-}
-
-export function isAuthorizedStaffPasskey(key: string): boolean {
-  const clean = normalizePasskey(key);
-  if (!clean) return false;
-  if (normalizePasskey(getInstitutionalPasskeys().staffPasskey) === clean) {
-    return true;
-  }
-  if (hasCustomPasskeys()) return false;
-  return VALID_STAFF_PASSKEYS.some((k) => normalizePasskey(k) === clean);
-}
-
-export function isAuthorizedInstructorPasskey(key: string): boolean {
-  const clean = normalizePasskey(key);
-  if (!clean) return false;
-  if (
-    normalizePasskey(getInstitutionalPasskeys().instructorPasskey) === clean
-  ) {
-    return true;
-  }
-  if (hasCustomPasskeys()) return false;
-  return VALID_INSTRUCTOR_PASSKEYS.some((k) => normalizePasskey(k) === clean);
-}
-
-export function isAuthorizedAdminPasskey(key: string): boolean {
-  const clean = normalizePasskey(key);
-  if (!clean) return false;
-  if (normalizePasskey(getInstitutionalPasskeys().adminPasskey) === clean) {
-    return true;
-  }
-  if (hasCustomPasskeys()) return false;
-  return VALID_ADMIN_PASSKEYS.some((k) => normalizePasskey(k) === clean);
 }
 
 export function hasLocalAdminAccount(): boolean {
@@ -662,18 +370,10 @@ export async function registerAccount(input: {
           : "Secure browser cryptography is required for registration.",
     };
   }
-  const account: RegisteredAccount = {
-    id: `usr-${role}-${Date.now().toString(36)}`,
-    email,
-    fullName,
-    role,
-    facilityId,
-    salt,
-    passwordHash,
-    createdAt: new Date().toISOString(),
-  };
+  let resolvedUserId = `usr-${role}-${Date.now().toString(36)}`;
 
-  // Sync to Supabase Auth
+  // Sync to Supabase Auth: reject explicit server-side auth/trigger errors
+  // rather than bypassing them with local-only registration.
   try {
     const { data: authData, error: authError } = await supabase.auth.signUp({
       email,
@@ -689,11 +389,16 @@ export async function registerAccount(input: {
     });
 
     if (authError) {
-      console.warn(
-        "[KM100 Auth] Supabase cloud registration notice:",
-        authError.message,
-      );
-    } else if (authData?.user) {
+      return {
+        success: false,
+        error:
+          authError.message ||
+          "Cloud registration failed. Please verify your passkey and try again.",
+      };
+    }
+
+    if (authData?.user) {
+      resolvedUserId = authData.user.id;
       console.info(
         "[KM100 Auth] Registered successfully with Supabase cloud auth:",
         authData.user.id,
@@ -717,6 +422,17 @@ export async function registerAccount(input: {
   } catch (err) {
     console.warn("[KM100 Auth] Supabase registration offline fallback:", err);
   }
+
+  const account: RegisteredAccount = {
+    id: resolvedUserId,
+    email,
+    fullName,
+    role,
+    facilityId,
+    salt,
+    passwordHash,
+    createdAt: new Date().toISOString(),
+  };
 
   // Save to local storage after registration
   writeRegisteredAccounts([...accounts, account]);
@@ -897,6 +613,225 @@ export async function provisionAccountByCustodian(input: {
   };
 }
 
+/**
+ * Allows the signed-in Property Custodian (admin) to update an employee's
+ * full name, role, or company assignment.
+ */
+export async function updateEmployeeAccountByCustodian(input: {
+  id?: string;
+  email: string;
+  fullName: string;
+  role: "staff" | "instructor";
+  facilityId: string;
+}): Promise<{ success: boolean; member?: AuditStaffMember; error?: string }> {
+  const actor = getStoredUser();
+  if (!actor || actor.role !== "admin") {
+    return {
+      success: false,
+      error: "Only the Property Custodian can update employee accounts.",
+    };
+  }
+
+  const email = (input.email || "").trim().toLowerCase();
+  const fullName = (input.fullName || "").trim();
+  const role: "staff" | "instructor" =
+    input.role === "instructor" ? "instructor" : "staff";
+  const facilityId = input.facilityId || DEFAULT_FACILITY_ID;
+
+  if (!email) {
+    return { success: false, error: "Employee email is required." };
+  }
+  if (email === actor.email.trim().toLowerCase()) {
+    return {
+      success: false,
+      error: "Use the My Profile tab to update your own Custodian account.",
+    };
+  }
+  if (fullName.length < 2) {
+    return { success: false, error: "Please enter the employee's full name." };
+  }
+  if (!DEFAULT_FACILITIES.some((facility) => facility.id === facilityId)) {
+    return { success: false, error: "Please select a valid company." };
+  }
+  if (role === "instructor" && facilityId !== DEFAULT_FACILITY_ID) {
+    return {
+      success: false,
+      error: "Training Instructor accounts are only available for KM100.",
+    };
+  }
+
+  try {
+    const query = input.id
+      ? supabase
+          .from("profiles")
+          .update({
+            full_name: fullName,
+            role,
+            facility_id: facilityId,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", input.id)
+      : supabase
+          .from("profiles")
+          .update({
+            full_name: fullName,
+            role,
+            facility_id: facilityId,
+            updated_at: new Date().toISOString(),
+          })
+          .ilike("email", email);
+
+    const { error } = await query;
+    if (error && !/0 rows|not found/i.test(error.message || "")) {
+      console.warn("[KM100 Auth] Supabase employee update notice:", error);
+    }
+  } catch {
+    // Offline fallback
+  }
+
+  const accounts = readRegisteredAccounts();
+  const idx = accounts.findIndex((a) => a.email.trim().toLowerCase() === email);
+  if (idx !== -1) {
+    if (accounts[idx].role === "admin") {
+      return {
+        success: false,
+        error: "Custodian accounts cannot be modified here.",
+      };
+    }
+    accounts[idx] = {
+      ...accounts[idx],
+      fullName,
+      role,
+      facilityId,
+    };
+    writeRegisteredAccounts(accounts);
+  }
+
+  return {
+    success: true,
+    member: {
+      id: input.id || accounts[idx]?.id || `prof-${email}`,
+      email,
+      fullName,
+      role,
+      facilityId,
+    },
+  };
+}
+
+/**
+ * Allows the signed-in Property Custodian (admin) to remove an employee
+ * account from the institutional directory and Supabase profiles/auth.
+ */
+export async function deleteEmployeeAccountByCustodian(input: {
+  id?: string;
+  email: string;
+}): Promise<{ success: boolean; error?: string }> {
+  const actor = getStoredUser();
+  if (!actor || actor.role !== "admin") {
+    return {
+      success: false,
+      error: "Only the Property Custodian can delete employee accounts.",
+    };
+  }
+
+  const email = (input.email || "").trim().toLowerCase();
+  if (!email) {
+    return { success: false, error: "Employee email is required." };
+  }
+  if (email === actor.email.trim().toLowerCase() || input.id === actor.id) {
+    return {
+      success: false,
+      error: "You cannot delete your own Property Custodian account.",
+    };
+  }
+
+  const accounts = readRegisteredAccounts();
+  const localMatch = accounts.find(
+    (a) => a.email.trim().toLowerCase() === email,
+  );
+  if (localMatch?.role === "admin") {
+    return {
+      success: false,
+      error: "Custodian accounts cannot be deleted.",
+    };
+  }
+
+  let cloudFound = false;
+  let cloudDeleted = false;
+  let cloudErrorMsg = "";
+
+  try {
+    let targetId =
+      input.id && !input.id.startsWith("usr-") && !input.id.startsWith("prof-")
+        ? input.id
+        : undefined;
+
+    if (!targetId) {
+      const { data: profileRow } = await supabase
+        .from("profiles")
+        .select("id, role")
+        .ilike("email", email)
+        .maybeSingle();
+      if (profileRow?.role === "admin") {
+        return {
+          success: false,
+          error: "Custodian accounts cannot be deleted.",
+        };
+      }
+      if (profileRow?.id) {
+        targetId = profileRow.id;
+        cloudFound = true;
+      }
+    } else {
+      cloudFound = true;
+    }
+
+    if (targetId) {
+      const { data: rpcData, error: rpcError } = await supabase.rpc(
+        "admin_delete_employee_account",
+        { p_user_id: targetId },
+      );
+      if (!rpcError && rpcData === true) {
+        cloudDeleted = true;
+      } else {
+        const { data: delRows, error: delError } = await supabase
+          .from("profiles")
+          .delete()
+          .eq("id", targetId)
+          .select("id");
+
+        if (!delError && Array.isArray(delRows) && delRows.length > 0) {
+          cloudDeleted = true;
+        } else if (delError) {
+          cloudErrorMsg = delError.message;
+        } else if (rpcError) {
+          cloudErrorMsg = rpcError.message;
+        }
+      }
+    }
+  } catch {
+    // Offline fallback
+  }
+
+  if (cloudFound && !cloudDeleted) {
+    return {
+      success: false,
+      error: cloudErrorMsg
+        ? `Unable to delete cloud account: ${cloudErrorMsg}`
+        : "Unable to delete cloud account. Ensure migration 008 (admin_delete_employee_account & DELETE policy) is applied in Supabase and you are signed in as Custodian.",
+    };
+  }
+
+  if (localMatch) {
+    writeRegisteredAccounts(
+      accounts.filter((a) => a.email.trim().toLowerCase() !== email),
+    );
+  }
+
+  return { success: true };
+}
+
 export async function loginWithCredentials(
   email: string,
   password: string,
@@ -1072,13 +1007,56 @@ export async function logoutCurrentSession(): Promise<void> {
 
 export async function updateUserProfile(params: {
   fullName?: string;
+  email?: string;
   newPassword?: string;
 }): Promise<{ success: boolean; user?: AppUser; error?: string }> {
   const current = getStoredUser();
   if (!current) return { success: false, error: "No user signed in" };
 
   const trimmedName = params.fullName?.trim();
+  const trimmedEmail = params.email?.trim().toLowerCase();
+  const currentEmail = current.email.trim().toLowerCase();
+  const isEmailChanged = Boolean(trimmedEmail && trimmedEmail !== currentEmail);
   const trimmedPass = params.newPassword?.trim();
+
+  if (isEmailChanged && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail!)) {
+    return {
+      success: false,
+      error: "Please enter a valid email address.",
+    };
+  }
+
+  if (isEmailChanged) {
+    const accounts = readRegisteredAccounts();
+    if (
+      accounts.some(
+        (a) =>
+          a.email.trim().toLowerCase() === trimmedEmail &&
+          a.email.trim().toLowerCase() !== currentEmail,
+      )
+    ) {
+      return {
+        success: false,
+        error: "An account with this email already exists.",
+      };
+    }
+
+    try {
+      const { data: existingProfile } = await supabase
+        .from("profiles")
+        .select("id")
+        .ilike("email", trimmedEmail!)
+        .maybeSingle();
+      if (existingProfile && existingProfile.id !== current.id) {
+        return {
+          success: false,
+          error: "An account with this email already exists.",
+        };
+      }
+    } catch {
+      // Offline fallback
+    }
+  }
 
   if (
     trimmedPass &&
@@ -1099,6 +1077,7 @@ export async function updateUserProfile(params: {
     const updatePayload: any = {};
     if (trimmedPass) updatePayload.password = trimmedPass;
     if (trimmedName) updatePayload.data = { full_name: trimmedName };
+    if (isEmailChanged && trimmedEmail) updatePayload.email = trimmedEmail;
 
     if (Object.keys(updatePayload).length > 0) {
       const { error: authUpdateError } =
@@ -1111,13 +1090,15 @@ export async function updateUserProfile(params: {
         }
       }
 
-      if (trimmedName) {
+      if (trimmedName || isEmailChanged) {
+        const profileUpdates: Record<string, string> = {
+          updated_at: new Date().toISOString(),
+        };
+        if (trimmedName) profileUpdates.full_name = trimmedName;
+        if (isEmailChanged && trimmedEmail) profileUpdates.email = trimmedEmail;
         await supabase
           .from("profiles")
-          .update({
-            full_name: trimmedName,
-            updated_at: new Date().toISOString(),
-          })
+          .update(profileUpdates)
           .eq("id", current.id);
       }
     }
@@ -1128,14 +1109,14 @@ export async function updateUserProfile(params: {
   // 2. Update local registered accounts store if user is in registered list
   try {
     const accounts = readRegisteredAccounts();
-    const cleanEmail = current.email.trim().toLowerCase();
     const idx = accounts.findIndex(
-      (a) => a.email.trim().toLowerCase() === cleanEmail,
+      (a) => a.email.trim().toLowerCase() === currentEmail,
     );
     if (idx !== -1) {
       const salt = accounts[idx].salt || createSalt();
       const updatedAccount = { ...accounts[idx], salt };
       if (trimmedName) updatedAccount.fullName = trimmedName;
+      if (isEmailChanged && trimmedEmail) updatedAccount.email = trimmedEmail;
       if (trimmedPass) {
         updatedAccount.passwordHash = await hashPassword(trimmedPass, salt);
       }
@@ -1149,6 +1130,7 @@ export async function updateUserProfile(params: {
   // 3. Update current session
   const updatedUser: AppUser = {
     ...current,
+    email: isEmailChanged && trimmedEmail ? trimmedEmail : current.email,
     fullName: trimmedName || current.fullName,
   };
   setStoredUser(updatedUser);
@@ -1310,7 +1292,7 @@ export async function listInstitutionalStaff(): Promise<AuditStaffMember[]> {
   try {
     const { data, error } = await supabase
       .from("profiles")
-      .select("id, email, full_name, role")
+      .select("id, email, full_name, role, facility_id")
       .order("full_name", { ascending: true });
 
     if (!error && Array.isArray(data)) {
@@ -1321,6 +1303,7 @@ export async function listInstitutionalStaff(): Promise<AuditStaffMember[]> {
           email: row.email,
           fullName: row.full_name || row.email,
           role: normalizeUserRole(row.role),
+          facilityId: row.facility_id || DEFAULT_FACILITY_ID,
         });
       }
     }
@@ -1335,6 +1318,7 @@ export async function listInstitutionalStaff(): Promise<AuditStaffMember[]> {
       email: acc.email,
       fullName: acc.fullName || acc.email,
       role: normalizeUserRole(acc.role),
+      facilityId: acc.facilityId || DEFAULT_FACILITY_ID,
     });
   }
 

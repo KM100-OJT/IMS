@@ -14,6 +14,10 @@ import {
   checkAdminAccountExists,
   clearLocalAdminAccounts,
   provisionAccountByCustodian,
+  updateEmployeeAccountByCustodian,
+  deleteEmployeeAccountByCustodian,
+  updateUserProfile,
+  listInstitutionalStaff,
 } from "../auth";
 
 // Mock Supabase so unit tests never hit the live database or create dummy accounts in cloud Auth
@@ -44,6 +48,14 @@ vi.mock("../supabaseClient", () => {
         upsert: vi.fn().mockResolvedValue({ data: null, error: null }),
         update: vi.fn().mockReturnValue({
           eq: vi.fn().mockResolvedValue({ data: null, error: null }),
+        }),
+        delete: vi.fn().mockReturnValue({
+          eq: vi.fn().mockReturnValue({
+            select: vi.fn().mockResolvedValue({ data: [], error: null }),
+          }),
+          ilike: vi.fn().mockReturnValue({
+            select: vi.fn().mockResolvedValue({ data: [], error: null }),
+          }),
         }),
       }),
       rpc: vi.fn().mockResolvedValue({ data: false, error: null }),
@@ -177,6 +189,31 @@ describe("KM100 Authentication System with Institutional Passkeys", () => {
       expect(replacementAdmin.success).toBe(true);
       expect(replacementAdmin.user?.role).toBe("admin");
       expect(hasLocalAdminAccount()).toBe(true);
+    });
+
+    it("fails registration without saving locally when Supabase signUp rejects the request", async () => {
+      const { supabase } = await import("../supabaseClient");
+      vi.mocked(supabase.auth.signUp).mockResolvedValueOnce({
+        data: { user: null, session: null },
+        error: {
+          message: "Database error saving new user",
+          name: "AuthApiError",
+          status: 500,
+        } as any,
+      });
+
+      const res = await registerAccount({
+        fullName: "Rejected User",
+        email: "rejected@km100.edu.ph",
+        password: "Password123",
+        role: "staff",
+        passkey: "KM100-STAFF-2026",
+      });
+
+      expect(res.success).toBe(false);
+      expect(res.error).toContain("Database error saving new user");
+      expect(getStoredUser()).toBeNull();
+      expect(localStorage.getItem("km100_registered_accounts_v1")).toBeNull();
     });
   });
 
@@ -397,6 +434,105 @@ describe("KM100 Authentication System with Institutional Passkeys", () => {
       // Custodian stays signed in
       expect(getStoredUser()?.email).toBe("custodian@km100.edu.ph");
       expect(getStoredUser()?.role).toBe("admin");
+    });
+
+    it("allows the Property Custodian to update and delete employee accounts", async () => {
+      await registerAccount({
+        fullName: "Main Custodian",
+        email: "custodian@km100.edu.ph",
+        password: "Password123",
+        role: "admin",
+        passkey: "KM100-2026",
+      });
+
+      const created = await provisionAccountByCustodian({
+        fullName: "Initial Name",
+        email: "emp@km100.edu.ph",
+        password: "Password123",
+        role: "staff",
+        facilityId: "fac-km100-stc",
+      });
+      expect(created.success).toBe(true);
+
+      const updated = await updateEmployeeAccountByCustodian({
+        id: created.user?.id,
+        email: "emp@km100.edu.ph",
+        fullName: "Updated Name",
+        role: "instructor",
+        facilityId: "fac-km100-stc",
+      });
+      expect(updated.success).toBe(true);
+      expect(updated.member?.fullName).toBe("Updated Name");
+      expect(updated.member?.role).toBe("instructor");
+
+      const listAfterUpdate = await listInstitutionalStaff();
+      const found = listAfterUpdate.find((m) => m.email === "emp@km100.edu.ph");
+      expect(found?.fullName).toBe("Updated Name");
+      expect(found?.role).toBe("instructor");
+
+      // Self-deletion is blocked
+      const selfDel = await deleteEmployeeAccountByCustodian({
+        email: "custodian@km100.edu.ph",
+      });
+      expect(selfDel.success).toBe(false);
+
+      const { supabase } = await import("../supabaseClient");
+      vi.mocked(supabase.rpc).mockResolvedValueOnce({
+        data: true,
+        error: null,
+      } as any);
+      const deleted = await deleteEmployeeAccountByCustodian({
+        id: created.user?.id,
+        email: "emp@km100.edu.ph",
+      });
+      expect(deleted.success).toBe(true);
+
+      // Cloud delete failure is surfaced instead of silently succeeding
+      vi.mocked(supabase.rpc).mockResolvedValueOnce({
+        data: null,
+        error: { message: "function not found" } as any,
+      } as any);
+      const blockedCloudDelete = await deleteEmployeeAccountByCustodian({
+        id: "11111111-2222-3333-4444-555555555555",
+        email: "clouduser@km100.edu.ph",
+      });
+      expect(blockedCloudDelete.success).toBe(false);
+      expect(blockedCloudDelete.error).toContain(
+        "Unable to delete cloud account",
+      );
+
+      const listAfterDelete = await listInstitutionalStaff();
+      expect(listAfterDelete.some((m) => m.email === "emp@km100.edu.ph")).toBe(
+        false,
+      );
+    });
+
+    it("allows staff and instructors to update their own email and password", async () => {
+      const reg = await registerAccount({
+        fullName: "Instructor One",
+        email: "old.instructor@gmail.com",
+        password: "OldPassword123",
+        role: "instructor",
+        passkey: "KM100-INSTRUCTOR-2026",
+      });
+      expect(reg.success).toBe(true);
+
+      const updated = await updateUserProfile({
+        fullName: "Instructor Updated",
+        email: "new.instructor@gmail.com",
+        newPassword: "NewPassword123!",
+      });
+      expect(updated.success).toBe(true);
+      expect(updated.user?.email).toBe("new.instructor@gmail.com");
+      expect(updated.user?.fullName).toBe("Instructor Updated");
+
+      await logoutCurrentSession();
+      const loginNew = await loginWithCredentials(
+        "new.instructor@gmail.com",
+        "NewPassword123!",
+      );
+      expect(loginNew.success).toBe(true);
+      expect(loginNew.user?.email).toBe("new.instructor@gmail.com");
     });
   });
 });

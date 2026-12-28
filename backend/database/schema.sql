@@ -1,7 +1,7 @@
 -- ==============================================================================
 -- KM100 SKILLS AND TRAINING CENTER, INC.
 -- Supabase PostgreSQL Database Schema & Security Architecture
--- Version: 2.1.0
+-- Version: 2.2.0 (Consolidated with Migrations 002-007)
 -- ==============================================================================
 
 -- 0. User Profiles & Role-Based Access Control (RBAC)
@@ -32,11 +32,14 @@ CREATE TABLE IF NOT EXISTS public.facilities (
 -- 2. Facility Rooms Table
 CREATE TABLE IF NOT EXISTS public.rooms (
     id TEXT PRIMARY KEY,
+    facility_id TEXT NOT NULL DEFAULT 'fac-km100-stc',
     name TEXT NOT NULL,
     description TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+CREATE INDEX IF NOT EXISTS idx_rooms_facility ON public.rooms(facility_id);
 
 -- 3. Dynamic Column Schema Table (Text, Number, Dropdown)
 CREATE TABLE IF NOT EXISTS public.columns_schema (
@@ -88,7 +91,29 @@ AS $$
   );
 $$;
 
+CREATE OR REPLACE FUNCTION public.current_user_role()
+RETURNS text
+LANGUAGE sql
+SECURITY DEFINER
+STABLE
+SET search_path = public
+AS $$
+  SELECT role FROM public.profiles WHERE id = auth.uid() LIMIT 1;
+$$;
+
+CREATE OR REPLACE FUNCTION public.current_user_facility()
+RETURNS text
+LANGUAGE sql
+SECURITY DEFINER
+STABLE
+SET search_path = public
+AS $$
+  SELECT facility_id FROM public.profiles WHERE id = auth.uid() LIMIT 1;
+$$;
+
 GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.current_user_role() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.current_user_facility() TO authenticated;
 
 -- Profiles: Authenticated users can read their own profile (admins can read all).
 -- Anonymous users must use check_admin_registered() instead of reading PII.
@@ -109,6 +134,14 @@ CREATE POLICY "Allow users insert own profile" ON public.profiles
         )
     );
 
+DROP POLICY IF EXISTS "Allow admin insert profiles" ON public.profiles;
+CREATE POLICY "Allow admin insert profiles" ON public.profiles
+    FOR INSERT TO authenticated WITH CHECK (
+        public.is_admin()
+        AND role IN ('staff', 'instructor')
+        AND facility_id IN ('fac-km100-stc', 'fac-petc', 'fac-knoah-mari', 'fac-red-goose')
+    );
+
 DROP POLICY IF EXISTS "Allow users update own profile" ON public.profiles;
 CREATE POLICY "Allow users update own profile" ON public.profiles
     FOR UPDATE TO authenticated
@@ -117,6 +150,26 @@ CREATE POLICY "Allow users update own profile" ON public.profiles
         auth.uid() = id
         AND role IS NOT DISTINCT FROM (SELECT p.role FROM public.profiles p WHERE p.id = auth.uid())
         AND facility_id IS NOT DISTINCT FROM (SELECT p.facility_id FROM public.profiles p WHERE p.id = auth.uid())
+    );
+
+DROP POLICY IF EXISTS "Allow admin update employee profiles" ON public.profiles;
+CREATE POLICY "Allow admin update employee profiles" ON public.profiles
+    FOR UPDATE TO authenticated
+    USING (public.is_admin() AND role IN ('staff', 'instructor'))
+    WITH CHECK (
+        public.is_admin()
+        AND role IN ('staff', 'instructor')
+        AND facility_id IN ('fac-km100-stc', 'fac-petc', 'fac-knoah-mari', 'fac-red-goose')
+        AND (role <> 'instructor' OR facility_id = 'fac-km100-stc')
+    );
+
+DROP POLICY IF EXISTS "Allow admin delete employee profiles" ON public.profiles;
+CREATE POLICY "Allow admin delete employee profiles" ON public.profiles
+    FOR DELETE TO authenticated
+    USING (
+        public.is_admin()
+        AND id <> auth.uid()
+        AND role IN ('staff', 'instructor')
     );
 
 -- 0.1 Automatic Profile Creation Trigger on Sign-Up (auth.users -> public.profiles)
@@ -198,20 +251,185 @@ DROP POLICY IF EXISTS "Allow admin write columns" ON public.columns_schema;
 CREATE POLICY "Allow admin write columns" ON public.columns_schema
     FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
 
--- Inventory Items: Authenticated personnel can read, add, and update; admin-only delete
+-- Inventory Items: Authenticated read; facility-scoped Staff/Admin insert & update; admin-only delete
 DROP POLICY IF EXISTS "Allow authenticated read items" ON public.inventory_items;
 CREATE POLICY "Allow authenticated read items" ON public.inventory_items
     FOR SELECT TO authenticated USING (true);
 DROP POLICY IF EXISTS "Allow authenticated write items" ON public.inventory_items;
 DROP POLICY IF EXISTS "Allow authenticated insert items" ON public.inventory_items;
 CREATE POLICY "Allow authenticated insert items" ON public.inventory_items
-    FOR INSERT TO authenticated WITH CHECK (true);
+    FOR INSERT TO authenticated WITH CHECK (
+        public.is_admin()
+        OR (
+            public.current_user_role() = 'staff'
+            AND (
+                room_id IS NULL
+                OR EXISTS (
+                    SELECT 1 FROM public.rooms r
+                    WHERE r.id = room_id
+                      AND r.facility_id = public.current_user_facility()
+                )
+            )
+        )
+    );
 DROP POLICY IF EXISTS "Allow authenticated update items" ON public.inventory_items;
 CREATE POLICY "Allow authenticated update items" ON public.inventory_items
-    FOR UPDATE TO authenticated USING (true) WITH CHECK (true);
+    FOR UPDATE TO authenticated
+    USING (
+        public.is_admin()
+        OR (
+            public.current_user_role() = 'staff'
+            AND (
+                room_id IS NULL
+                OR EXISTS (
+                    SELECT 1 FROM public.rooms r
+                    WHERE r.id = room_id
+                      AND r.facility_id = public.current_user_facility()
+                )
+            )
+        )
+    )
+    WITH CHECK (
+        public.is_admin()
+        OR (
+            public.current_user_role() = 'staff'
+            AND (
+                room_id IS NULL
+                OR EXISTS (
+                    SELECT 1 FROM public.rooms r
+                    WHERE r.id = room_id
+                      AND r.facility_id = public.current_user_facility()
+                )
+            )
+        )
+    );
 DROP POLICY IF EXISTS "Allow admin delete items" ON public.inventory_items;
 CREATE POLICY "Allow admin delete items" ON public.inventory_items
     FOR DELETE TO authenticated USING (public.is_admin());
 
--- 6. Real-Time Subscription Publication
-ALTER PUBLICATION supabase_realtime ADD TABLE public.profiles, public.facilities, public.rooms, public.columns_schema, public.inventory_items;
+-- 6. Operational Tables (Audit Sessions, Borrow Tickets, Notifications, Inventory Logs, Passkeys)
+CREATE TABLE IF NOT EXISTS public.audit_sessions (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    facility_id TEXT NOT NULL DEFAULT 'fac-km100-stc',
+    room_id TEXT NOT NULL DEFAULT 'ALL',
+    room_name TEXT NOT NULL DEFAULT 'All Rooms',
+    training_start_date TEXT NOT NULL DEFAULT '',
+    training_end_date TEXT,
+    created_by TEXT NOT NULL DEFAULT 'Property Custodian',
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    payload JSONB DEFAULT '{}'::jsonb
+);
+ALTER TABLE public.audit_sessions ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Allow authenticated read audit_sessions" ON public.audit_sessions
+    FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Allow authenticated insert audit_sessions" ON public.audit_sessions
+    FOR INSERT TO authenticated WITH CHECK (
+        public.is_admin() OR (public.current_user_role() = 'staff' AND facility_id = public.current_user_facility())
+    );
+CREATE POLICY "Allow authenticated update audit_sessions" ON public.audit_sessions
+    FOR UPDATE TO authenticated
+    USING (public.is_admin() OR (public.current_user_role() = 'staff' AND facility_id = public.current_user_facility()))
+    WITH CHECK (public.is_admin() OR (public.current_user_role() = 'staff' AND facility_id = public.current_user_facility()));
+CREATE POLICY "Allow admin delete audit_sessions" ON public.audit_sessions
+    FOR DELETE TO authenticated USING (public.is_admin());
+
+CREATE TABLE IF NOT EXISTS public.borrow_tickets (
+    id TEXT PRIMARY KEY,
+    ticket_number TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    item_name TEXT NOT NULL DEFAULT '',
+    facility_id TEXT NOT NULL DEFAULT 'fac-km100-stc',
+    room_id TEXT NOT NULL DEFAULT '',
+    room_name TEXT NOT NULL DEFAULT '',
+    quantity NUMERIC NOT NULL DEFAULT 1,
+    units TEXT NOT NULL DEFAULT 'pcs',
+    student_name TEXT NOT NULL DEFAULT '',
+    student_id_number TEXT,
+    student_email TEXT,
+    instructor_name TEXT NOT NULL DEFAULT '',
+    instructor_email TEXT NOT NULL DEFAULT '',
+    purpose TEXT NOT NULL DEFAULT '',
+    expected_return_at TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending_instructor',
+    requested_at TIMESTAMPTZ DEFAULT NOW(),
+    approved_at TIMESTAMPTZ,
+    approved_by TEXT,
+    borrowed_at TIMESTAMPTZ,
+    returned_at TIMESTAMPTZ,
+    rejected_reason TEXT,
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    payload JSONB DEFAULT '{}'::jsonb
+);
+ALTER TABLE public.borrow_tickets ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Allow authenticated read borrow_tickets" ON public.borrow_tickets
+    FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Allow authenticated insert borrow_tickets" ON public.borrow_tickets
+    FOR INSERT TO authenticated WITH CHECK (
+        public.is_admin() OR (public.current_user_role() = 'instructor' AND facility_id = public.current_user_facility())
+    );
+CREATE POLICY "Allow authenticated update borrow_tickets" ON public.borrow_tickets
+    FOR UPDATE TO authenticated
+    USING (public.is_admin() OR (public.current_user_role() = 'instructor' AND facility_id = public.current_user_facility()))
+    WITH CHECK (public.is_admin() OR (public.current_user_role() = 'instructor' AND facility_id = public.current_user_facility()));
+CREATE POLICY "Allow admin delete borrow_tickets" ON public.borrow_tickets
+    FOR DELETE TO authenticated USING (public.is_admin());
+
+CREATE TABLE IF NOT EXISTS public.custodian_notifications (
+    id TEXT PRIMARY KEY,
+    ticket_id TEXT NOT NULL,
+    ticket_number TEXT NOT NULL DEFAULT '',
+    type TEXT NOT NULL DEFAULT 'approved_borrow',
+    title TEXT NOT NULL DEFAULT '',
+    message TEXT NOT NULL DEFAULT '',
+    item_name TEXT NOT NULL DEFAULT '',
+    student_name TEXT NOT NULL DEFAULT '',
+    room_name TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    read BOOLEAN NOT NULL DEFAULT FALSE
+);
+ALTER TABLE public.custodian_notifications ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Allow admin read custodian_notifications" ON public.custodian_notifications
+    FOR SELECT TO authenticated USING (public.is_admin());
+CREATE POLICY "Allow authenticated insert custodian_notifications" ON public.custodian_notifications
+    FOR INSERT TO authenticated WITH CHECK (true);
+CREATE POLICY "Allow admin update custodian_notifications" ON public.custodian_notifications
+    FOR UPDATE TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+CREATE POLICY "Allow admin delete custodian_notifications" ON public.custodian_notifications
+    FOR DELETE TO authenticated USING (public.is_admin());
+
+CREATE TABLE IF NOT EXISTS public.inventory_logs (
+    id TEXT PRIMARY KEY,
+    item_id TEXT NOT NULL,
+    item_name TEXT NOT NULL DEFAULT '',
+    facility_id TEXT NOT NULL DEFAULT 'fac-km100-stc',
+    room_id TEXT NOT NULL DEFAULT '',
+    action TEXT NOT NULL DEFAULT 'updated',
+    previous_qty NUMERIC NOT NULL DEFAULT 0,
+    new_qty NUMERIC NOT NULL DEFAULT 0,
+    qty_delta NUMERIC NOT NULL DEFAULT 0,
+    timestamp TIMESTAMPTZ DEFAULT NOW(),
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE public.inventory_logs ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Allow authenticated read inventory_logs" ON public.inventory_logs
+    FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Allow authenticated insert inventory_logs" ON public.inventory_logs
+    FOR INSERT TO authenticated WITH CHECK (
+        public.is_admin() OR (public.current_user_role() = 'staff' AND facility_id = public.current_user_facility())
+    );
+
+CREATE TABLE IF NOT EXISTS public.institutional_passkeys (
+    role TEXT PRIMARY KEY CHECK (role IN ('admin', 'staff', 'instructor')),
+    passkey_normalized TEXT NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE public.institutional_passkeys ENABLE ROW LEVEL SECURITY;
+
+-- 7. Real-Time Subscription Publication
+ALTER PUBLICATION supabase_realtime ADD TABLE public.profiles, public.facilities, public.rooms, public.columns_schema, public.inventory_items, public.audit_sessions, public.borrow_tickets, public.custodian_notifications, public.inventory_logs;
